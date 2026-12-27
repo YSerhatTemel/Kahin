@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kâhin oyun testi</title>
+<meta name="claude:search" content="Kâhin playtest: a short browser study in which volunteers play a few match-3 levels after a consent screen. Every attempt is recorded as a small anonymous log (level, seed, moves, result, time) that the player downloads and sends to the researcher, who replays it to measure how hard each level is for people. Same aubergine gem tray and coral accent as Kâhin Lab, in a single narrow column.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly game wrapped in a careful, honest study
+   IDEA: the same gem tray as Kâhin Lab, but nothing to tinker with: read, agree, play, send
+   COLOUR and TYPE: white page, aubergine tray, coral accent; Fredoka for titles, Inter for text
+   LAYOUT: one narrow column that fits a phone; the board is the only large element */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--ok:light-dark(#1d7f4e,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.small{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 10px}
+header h1{font-size:clamp(26px,6vw,34px)}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:none}
+.lang button{border:0;background:none;padding:8px 14px;min-height:40px;font-weight:600;color:var(--muted)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{border:0;border-radius:12px;padding:10px 18px;min-height:46px;font-weight:600;background:var(--accent);color:#fff}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* intro */
+.lede{font-size:18px;margin:4px 0 18px}
+.info{margin:0 0 18px;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:6px 18px}
+.info div{padding:10px 0;border-bottom:1px solid var(--line)}
+.info div:last-child{border-bottom:0}
+.info dt{font-weight:600}
+.info dd{margin:2px 0 0;color:var(--muted)}
+.check{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;font-weight:500}
+.check input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--accent)}
+/* play */
+.tag{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
+.tag b{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:20px}
+.help{margin:0 0 12px;color:var(--muted);font-size:15px}
+.stage{position:relative}
+.tray{background:var(--tray);border-radius:22px;padding:clamp(8px,2vw,14px);box-shadow:0 18px 40px -18px rgba(44,32,55,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#f3edf7;padding:2px 2px 12px}
+.moves{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:70px;height:60px;border-radius:16px;background:rgba(255,255,255,.08)}
+.moves b{font:600 28px/1 Fredoka,Inter,sans-serif}
+.moves span{font-size:12px;opacity:.75}
+.goals{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.goal{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px 6px 6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.goal svg{width:26px;height:26px}
+.goal.done{background:rgba(95,211,154,.22)}
+.board{display:grid;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto;width:100%}
+.c{position:relative;aspect-ratio:1;border-radius:8px;background:var(--cell)}
+.c.void{background:transparent}
+.c>svg{position:absolute;inset:6%;width:88%;height:88%;overflow:visible;transition:transform .14s ease}
+.c .ice{position:absolute;inset:0;border-radius:8px;pointer-events:none}
+.c.sel>svg{filter:drop-shadow(0 0 6px #fff);transform:scale(1.08)}
+.board:focus-visible .c.cur{box-shadow:inset 0 0 0 3px #ffd166}
+.board:focus-visible{outline:3px solid var(--accent);outline-offset:6px;border-radius:12px}
+.c.pop>svg{animation:pop .18s ease-in forwards}
+.c.pop.ob>svg{animation:shake .18s ease-in-out}
+.c.drop>svg{animation:drop .2s ease-out}
+.c.swapr>svg{transform:translateX(105%)}.c.swapl>svg{transform:translateX(-105%)}
+.c.swapd>svg{transform:translateY(105%)}.c.swapu>svg{transform:translateY(-105%)}
+@keyframes pop{to{transform:scale(.2);opacity:0}}
+@keyframes shake{25%{transform:translateX(-6%)}75%{transform:translateX(6%)}}
+@keyframes drop{from{transform:translateY(-45%);opacity:0}}
+.banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:22px;background:rgba(28,20,36,.72);backdrop-filter:blur(2px);padding:12px}
+.banner.show{display:flex}
+.banner>div{background:var(--bg);color:var(--ink);border-radius:18px;padding:22px 22px 18px;max-width:340px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.banner h2{font-size:30px;margin-bottom:6px}
+.banner p{margin:0 0 14px;color:var(--muted)}
+.actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
+/* done */
+.done h2{font-size:clamp(30px,7vw,40px);margin:8px 0 8px}
+.done p{margin:0 0 14px}
+details{margin:14px 0;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--card)}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+textarea{width:100%;min-height:140px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.msg{font-size:14px;min-height:1.5em;margin:8px 0 0}
+.msg.ok{color:var(--ok)}
+.msg.err{color:var(--accent2)}
+.device{margin-top:26px;padding-top:14px;border-top:1px solid var(--line)}
+footer{padding:28px 0 36px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 data-t="title">Kâhin oyun testi</h1>
+    <div class="lang" role="group" aria-label="Dil / Language">
+      <button id="lang-tr" aria-pressed="true">TR</button><button id="lang-en" aria-pressed="false">EN</button>
+    </div>
+  </header>
+
+  <section id="s-intro">
+    <p class="lede" data-t="lede"></p>
+    <dl class="info" id="info"></dl>
+    <div id="consent-box">
+      <label class="check"><input type="checkbox" id="consent"><span data-t="consent"></span></label>
+      <button class="btn" id="start" disabled data-t="start"></button>
+    </div>
+    <div id="resume-box" hidden>
+      <p data-t="resumeText"></p>
+      <button class="btn" id="resume" data-t="resume"></button>
+    </div>
+  </section>
+
+  <section id="s-play" hidden>
+    <div class="tag"><b id="tag"></b><span class="small" id="tag2"></span></div>
+    <p class="help" id="help" data-t="practiceHelp"></p>
+    <div class="stage">
+      <div class="tray">
+        <div class="hud">
+          <div class="moves"><b id="moves">0</b><span data-t="movesLeft"></span></div>
+          <div class="goals" id="goals"></div>
+        </div>
+        <div class="board" id="board"></div>
+      </div>
+      <div class="banner" id="banner"><div><h2 id="b-title"></h2><p id="b-text"></p><div class="row" style="justify-content:center"><button class="btn" id="b-main"></button><button class="btn alt" id="b-alt"></button></div></div></div>
+    </div>
+    <div class="actions" id="test-actions">
+      <button class="btn alt" id="skip-level" data-t="skipLevel"></button>
+      <button class="btn alt" id="finish" data-t="finish"></button>
+    </div>
+    <div class="actions" id="practice-actions">
+      <button class="btn" id="skip-practice" data-t="skipPractice"></button>
+    </div>
+  </section>
+
+  <section id="s-done" class="done" hidden>
+    <h2 data-t="doneTitle"></h2>
+    <p id="done-summary"></p>
+    <p data-t="doneHelp"></p>
+    <div class="row">
+      <button class="btn" id="download" data-t="download"></button>
+      <button class="btn alt" id="copy" data-t="copy"></button>
+    </div>
+    <p class="msg" id="copy-msg" role="status"></p>
+    <details><summary data-t="showData"></summary><textarea id="data" readonly spellcheck="false"></textarea></details>
+    <div class="device">
+      <p class="small" id="device-count"></p>
+      <div class="row">
+        <button class="btn alt" id="new-player" data-t="newPlayer"></button>
+        <button class="btn alt" id="clear" data-t="clear"></button>
+      </div>
+      <p class="msg" id="clear-msg" role="status"></p>
+    </div>
+  </section>
+
+  <footer data-t="foot"></footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="g0" viewBox="0 0 100 100"><circle cx="50" cy="53" r="40" fill="rgba(0,0,0,.25)"/><circle cx="50" cy="50" r="40" fill="currentColor"/><ellipse cx="38" cy="34" rx="15" ry="10" fill="#fff" opacity=".45"/></symbol>
+    <symbol id="g1" viewBox="0 0 100 100"><rect x="12" y="15" width="76" height="76" rx="18" fill="rgba(0,0,0,.25)"/><rect x="12" y="12" width="76" height="76" rx="18" fill="currentColor"/><rect x="22" y="20" width="34" height="12" rx="6" fill="#fff" opacity=".45"/></symbol>
+    <symbol id="g2" viewBox="0 0 100 100"><path d="M50 9 91 53 50 97 9 53Z" fill="rgba(0,0,0,.25)"/><path d="M50 6 91 50 50 94 9 50Z" fill="currentColor"/><path d="M50 14 30 36 50 30Z" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="g3" viewBox="0 0 100 100"><path d="M50 13 92 89H8Z" fill="rgba(0,0,0,.25)" stroke="rgba(0,0,0,.25)" stroke-width="8" stroke-linejoin="round"/><path d="M50 10 92 86H8Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M50 26 36 52 50 46Z" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="g4" viewBox="0 0 100 100"><path d="M50 10 87 31V73L50 94 13 73V31Z" fill="rgba(0,0,0,.25)"/><path d="M50 7 87 28V70L50 91 13 70V28Z" fill="currentColor"/><path d="M50 15 22 31 30 36 50 25Z" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="g5" viewBox="0 0 100 100"><path d="M50 9 61 39 93 42 68 62 76 94 50 76 24 94 32 62 7 42 39 39Z" fill="rgba(0,0,0,.25)"/><path d="M50 6 61 36 93 39 68 59 76 91 50 73 24 91 32 59 7 39 39 36Z" fill="currentColor"/><path d="M50 16 44 34 52 32Z" fill="#fff" opacity=".55"/></symbol>
+    <symbol id="sh" viewBox="0 0 100 100"><rect x="14" y="38" width="72" height="9" rx="4.5" fill="#fff"/><rect x="14" y="54" width="72" height="9" rx="4.5" fill="#fff"/></symbol>
+    <symbol id="sv" viewBox="0 0 100 100"><rect x="38" y="14" width="9" height="72" rx="4.5" fill="#fff"/><rect x="54" y="14" width="9" height="72" rx="4.5" fill="#fff"/></symbol>
+    <symbol id="sb" viewBox="0 0 100 100"><circle cx="50" cy="52" r="18" fill="#2a2030"/><path d="M58 36 66 24" stroke="#2a2030" stroke-width="6" stroke-linecap="round"/><circle cx="69" cy="20" r="6" fill="#ffd166"/></symbol>
+    <symbol id="cb" viewBox="0 0 100 100"><circle cx="50" cy="53" r="42" fill="rgba(0,0,0,.3)"/><g transform="translate(50 50)"><path d="M0 0 0-42A42 42 0 0 1 36.4-21Z" fill="#ef4444"/><path d="M0 0 36.4-21A42 42 0 0 1 36.4 21Z" fill="#f59e0b"/><path d="M0 0 36.4 21A42 42 0 0 1 0 42Z" fill="#facc15"/><path d="M0 0 0 42A42 42 0 0 1-36.4 21Z" fill="#22c55e"/><path d="M0 0-36.4 21A42 42 0 0 1-36.4-21Z" fill="#3b82f6"/><path d="M0 0-36.4-21A42 42 0 0 1 0-42Z" fill="#a855f7"/></g><circle cx="50" cy="50" r="15" fill="#fff"/><circle cx="45" cy="45" r="5" fill="#2a2030" opacity=".25"/></symbol>
+    <symbol id="box" viewBox="0 0 100 100"><rect x="6" y="9" width="88" height="88" rx="10" fill="#5a3a1c"/><rect x="6" y="6" width="88" height="88" rx="10" fill="#b8763a"/><path d="M14 30H86M14 52H86M14 74H86" stroke="#8c5427" stroke-width="5"/><path d="M14 14 86 86" stroke="#d99a5b" stroke-width="7" stroke-linecap="round"/></symbol>
+    <symbol id="st2" viewBox="0 0 100 100"><path d="M22 14 74 10 92 44 80 88 30 92 8 56Z" fill="#3c3d46"/><path d="M22 10 74 6 92 40 80 84 30 88 8 52Z" fill="#8d909c"/><path d="M28 20 60 16 70 30" stroke="#b9bcc6" stroke-width="6" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="st1" viewBox="0 0 100 100"><path d="M22 14 74 10 92 44 80 88 30 92 8 56Z" fill="#3c3d46"/><path d="M22 10 74 6 92 40 80 84 30 88 8 52Z" fill="#a9acb6"/><path d="M50 8 44 34 58 48 46 86" stroke="#4a4c56" stroke-width="5" fill="none" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<script id="kahin-core">
+/* Kâhin rules, JavaScript port of python/kahin/core.py (docs/RULES.md).
+   Verified against the golden files by web/test-golden.js. Works in browsers, workers and Node. */
+(function (root) {
+  'use strict';
+
+  const MASK = (1n << 64n) - 1n;
+
+  class Rng {
+    constructor(seed) { this.state = BigInt.asUintN(64, BigInt(seed)); }
+    nextU64() {
+      this.state = (this.state + 0x9E3779B97F4A7C15n) & MASK;
+      let z = this.state;
+      z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+      z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & MASK;
+      return z ^ (z >> 31n);
+    }
+    nextInt(n) {
+      if (n <= 0) throw new Error('n must be positive');
+      return Number((this.nextU64() >> 32n) % BigInt(n));
+    }
+    clone() { const r = new Rng(0); r.state = this.state; return r; }
+  }
+
+  function fnv1a64(text) {
+    let h = 0xCBF29CE484222325n;
+    for (const b of new TextEncoder().encode(text)) {
+      h ^= BigInt(b);
+      h = (h * 0x100000001B3n) & MASK;
+    }
+    return h;
+  }
+
+  function derive(base, k) {
+    return new Rng((BigInt(base) ^ ((BigInt(k) * 0xD1B54A32D192ED03n) & MASK)) & MASK).nextU64();
+  }
+
+  // cell kinds, specials, status
+  const VOID = 0, EMPTY = 1, TILE = 2, BOX = 3, STONE = 4;
+  const NONE = 0, ROCKET_H = 1, ROCKET_V = 2, BOMB = 3, COLOR_BOMB = 4;
+  const PLAYING = 0, WON = 1, LOST = 2, STUCK = 3;
+  const STATUS_NAMES = ['playing', 'won', 'lost', 'stuck'];
+  const SPECIAL_CHARS = '-hvb';
+  const isRocket = s => s === ROCKET_H || s === ROCKET_V;
+
+  function validateLevel(d) {
+    const id = d.id || '?';
+    if (!(d.width >= 3 && d.width <= 10 && d.height >= 3 && d.height <= 10)) throw new Error(id + ': board size must be 3..10');
+    if (!(d.colors >= 3 && d.colors <= 6)) throw new Error(id + ': colors must be 3..6');
+    if (!(d.moves >= 1)) throw new Error(id + ': moves must be >= 1');
+    if (!Array.isArray(d.grid) || d.grid.length !== d.height || d.grid.some(r => r.length !== d.width)) throw new Error(id + ': grid does not match width/height');
+    for (const row of d.grid) for (const ch of row) if ('.#BSID'.indexOf(ch) < 0) throw new Error(id + ': bad grid character ' + ch);
+    if (!d.goals || !d.goals.length) throw new Error(id + ': at least one goal is needed');
+    for (const g of d.goals) {
+      if (['color', 'box', 'stone', 'ice'].indexOf(g.type) < 0) throw new Error('unknown goal type ' + g.type);
+      if (g.type === 'color' && !(g.color >= 0 && g.color < d.colors && g.count > 0)) throw new Error(id + ': color goal needs a valid color and a count');
+    }
+  }
+
+  class GameState {
+    constructor(w, h, numColors, rng) {
+      this.w = w; this.h = h; this.n = w * h; this.numColors = numColors; this.rng = rng;
+      this.kind = new Int8Array(this.n);
+      this.color = new Int8Array(this.n).fill(-1);
+      this.special = new Int8Array(this.n);
+      this.hp = new Int8Array(this.n);
+      this.ice = new Int8Array(this.n);
+      this.goals = [];
+      this.movesTotal = 0; this.movesLeft = 0; this.movesUsed = 0; this.status = PLAYING;
+      this.cleared = [0, 0, 0, 0, 0, 0];
+      this.boxesDestroyed = 0; this.stonesDestroyed = 0; this.iceCleared = 0;
+      this.totalWaves = 0; this.totalTilesCleared = 0; this.totalSpecialsCreated = 0;
+      this.totalSpecialsTriggered = 0; this.shuffles = 0;
+      this.waveListener = null;
+    }
+
+    static fromLevel(level, seed) {
+      validateLevel(level);
+      const st = new GameState(level.width, level.height, level.colors, new Rng(seed));
+      st.movesTotal = st.movesLeft = level.moves;
+      const w = level.width;
+      for (let y = 0; y < level.height; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x, ch = level.grid[y][x];
+          if (ch === '#') st.kind[i] = VOID;
+          else if (ch === 'B') { st.kind[i] = BOX; st.hp[i] = 1; }
+          else if (ch === 'S') { st.kind[i] = STONE; st.hp[i] = 2; }
+          else { st.kind[i] = TILE; st.ice[i] = ch === '.' ? 0 : (ch === 'I' ? 1 : 2); }
+        }
+      }
+      const pos = [];
+      for (let i = 0; i < st.n; i++) if (st.kind[i] === TILE) pos.push(i);
+      st._fillNoMatch(pos);
+      st._resolveGoals(level.goals);
+      st._ensurePlayable();
+      return st;
+    }
+
+    static fromSnapshot(snapshot, numColors, seed, movesLeft, goals) {
+      const rows = snapshot.split('/').map(r => r.split(','));
+      const h = rows.length, w = rows[0].length;
+      const st = new GameState(w, h, numColors, new Rng(seed));
+      st.movesTotal = st.movesLeft = movesLeft;
+      rows.forEach((row, y) => {
+        if (row.length !== w) throw new Error('snapshot rows differ in length');
+        row.forEach((tok, x) => {
+          if (tok.length !== 3 || '012'.indexOf(tok[2]) < 0) throw new Error('bad snapshot cell ' + tok);
+          const i = y * w + x, c0 = tok[0], c1 = tok[1];
+          st.ice[i] = +tok[2];
+          if (c0 === '#') st.kind[i] = VOID;
+          else if (c0 === '.') st.kind[i] = EMPTY;
+          else if ((c0 === 'B' || c0 === 'S') && c1 >= '0' && c1 <= '9') { st.kind[i] = c0 === 'B' ? BOX : STONE; st.hp[i] = +c1; }
+          else if (c0 === '*') { st.kind[i] = TILE; st.special[i] = COLOR_BOMB; }
+          else if (c0 >= '0' && c0 <= '9' && SPECIAL_CHARS.indexOf(c1) >= 0) {
+            if (+c0 >= numColors) throw new Error('color out of range');
+            st.kind[i] = TILE; st.color[i] = +c0; st.special[i] = SPECIAL_CHARS.indexOf(c1);
+          } else throw new Error('bad snapshot cell ' + tok);
+        });
+      });
+      st._resolveGoals(goals);
+      return st;
+    }
+
+    _resolveGoals(specs) {
+      this.goals = specs.map(g => {
+        let target;
+        if (g.type === 'color') target = g.count;
+        else if (g.count) target = g.count;
+        else {
+          target = 0;
+          for (let i = 0; i < this.n; i++) {
+            if (g.type === 'box' && this.kind[i] === BOX) target++;
+            else if (g.type === 'stone' && this.kind[i] === STONE) target++;
+            else if (g.type === 'ice' && this.ice[i] > 0) target++;
+          }
+        }
+        if (!(target > 0)) throw new Error('goal ' + g.type + ' has nothing to collect');
+        return { type: g.type, color: g.color === undefined ? -1 : g.color, target };
+      });
+    }
+
+    clone() {
+      const st = Object.create(GameState.prototype);
+      Object.assign(st, this);
+      st.rng = this.rng.clone();
+      st.kind = this.kind.slice(); st.color = this.color.slice(); st.special = this.special.slice();
+      st.hp = this.hp.slice(); st.ice = this.ice.slice(); st.cleared = this.cleared.slice();
+      st.waveListener = null;
+      return st;
+    }
+
+    // ---------------------------------------------------------------- goals
+    progress(k) {
+      const g = this.goals[k];
+      if (g.type === 'color') return this.cleared[g.color];
+      if (g.type === 'box') return this.boxesDestroyed;
+      if (g.type === 'stone') return this.stonesDestroyed;
+      return this.iceCleared;
+    }
+    goalProgress() { return this.goals.map((_, k) => this.progress(k)); }
+    goalsDone() { return this.goals.every((g, k) => this.progress(k) >= g.target); }
+    progressFraction() {
+      let t = 0;
+      this.goals.forEach((g, k) => { t += Math.min(this.progress(k), g.target) / g.target; });
+      return t / this.goals.length;
+    }
+
+    // ---------------------------------------------------------------- moves
+    validMoves() {
+      const out = [], w = this.w, n = this.n;
+      for (let i = 0; i < n; i++) {
+        if (this.kind[i] !== TILE) continue;
+        if (i % w !== w - 1 && this._validPair(i, i + 1)) out.push([i, i + 1]);
+        if (i + w < n && this._validPair(i, i + w)) out.push([i, i + w]);
+      }
+      return out;
+    }
+    hasValidMove() {
+      const w = this.w, n = this.n;
+      for (let i = 0; i < n; i++) {
+        if (this.kind[i] !== TILE) continue;
+        if (i % w !== w - 1 && this._validPair(i, i + 1)) return true;
+        if (i + w < n && this._validPair(i, i + w)) return true;
+      }
+      return false;
+    }
+    isValidMove(a, b) {
+      if (a > b) [a, b] = [b, a];
+      if (a < 0 || b >= this.n) return false;
+      const adjacent = (b === a + 1 && a % this.w !== this.w - 1) || b === a + this.w;
+      return adjacent && this._validPair(a, b);
+    }
+    _validPair(a, b) {
+      if (this.kind[a] !== TILE || this.kind[b] !== TILE) return false;
+      if (this.special[a] !== NONE || this.special[b] !== NONE) return true;
+      const ca = this.color[a], cb = this.color[b];
+      if (ca === cb) return false;
+      this.color[a] = cb; this.color[b] = ca;
+      const ok = this._lineAt(a) || this._lineAt(b);
+      this.color[a] = ca; this.color[b] = cb;
+      return ok;
+    }
+    _lineAt(i) {
+      const color = this.color, c = color[i];
+      if (c < 0) return false;
+      const w = this.w, n = this.n, x = i % w;
+      let cnt = 1, j = i - 1, xx = x - 1;
+      while (xx >= 0 && color[j] === c) { cnt++; j--; xx--; }
+      j = i + 1; xx = x + 1;
+      while (xx < w && color[j] === c) { cnt++; j++; xx++; }
+      if (cnt >= 3) return true;
+      cnt = 1; j = i - w;
+      while (j >= 0 && color[j] === c) { cnt++; j -= w; }
+      j = i + w;
+      while (j < n && color[j] === c) { cnt++; j += w; }
+      return cnt >= 3;
+    }
+    hasAnyMatch() {
+      const color = this.color, w = this.w, n = this.n;
+      for (let i = 0; i < n; i++) {
+        const c = color[i];
+        if (c < 0) continue;
+        if (i % w <= w - 3 && color[i + 1] === c && color[i + 2] === c) return true;
+        if (i + 2 * w < n && color[i + w] === c && color[i + 2 * w] === c) return true;
+      }
+      return false;
+    }
+
+    applyMove(a, b) {
+      if (this.status !== PLAYING) throw new Error('the level is over');
+      if (a > b) [a, b] = [b, a];
+      if (!this.isValidMove(a, b)) throw new Error('invalid move (' + a + ', ' + b + ')');
+      const res = { waves: 0, tilesCleared: 0, obstacleHits: 0, specialsCreated: 0, specialsTriggered: 0 };
+      this.movesLeft--; this.movesUsed++;
+      if (this.special[a] !== NONE || this.special[b] !== NONE) {
+        this._activation(a, b, res);
+        this._cascade(null, res);
+      } else {
+        const t = this.color[a]; this.color[a] = this.color[b]; this.color[b] = t;
+        this._cascade([a, b], res);
+      }
+      this.totalWaves += res.waves; this.totalTilesCleared += res.tilesCleared;
+      this.totalSpecialsCreated += res.specialsCreated; this.totalSpecialsTriggered += res.specialsTriggered;
+      if (this.goalsDone()) this.status = WON;
+      else if (this.movesLeft <= 0) this.status = LOST;
+      else this._ensurePlayable();
+      return res;
+    }
+
+    // ----------------------------------------------------------- resolution
+    _cascade(swap, res) {
+      let first = true;
+      for (;;) {
+        const groups = this._findGroups();
+        if (!groups.length) return;
+        this._wave(groups, first ? swap : null, res);
+        first = false;
+        if (res.waves > 1000) throw new Error('cascade did not settle');
+      }
+    }
+
+    _findGroups() {
+      const w = this.w, h = this.h, color = this.color, runs = [];
+      for (let y = 0; y < h; y++) {
+        const base = y * w;
+        let x = 0;
+        while (x < w) {
+          const c = color[base + x];
+          if (c < 0) { x++; continue; }
+          let x2 = x + 1;
+          while (x2 < w && color[base + x2] === c) x2++;
+          if (x2 - x >= 3) { const cells = []; for (let k = x; k < x2; k++) cells.push(base + k); runs.push({ cells, horizontal: true }); }
+          x = x2;
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let y = 0;
+        while (y < h) {
+          const c = color[y * w + x];
+          if (c < 0) { y++; continue; }
+          let y2 = y + 1;
+          while (y2 < h && color[y2 * w + x] === c) y2++;
+          if (y2 - y >= 3) { const cells = []; for (let k = y; k < y2; k++) cells.push(k * w + x); runs.push({ cells, horizontal: false }); }
+          y = y2;
+        }
+      }
+      if (!runs.length) return [];
+      const parent = runs.map((_, i) => i);
+      const find = r => { while (parent[r] !== r) { parent[r] = parent[parent[r]]; r = parent[r]; } return r; };
+      const owner = new Int32Array(this.n).fill(-1);
+      runs.forEach((run, r) => {
+        for (const c of run.cells) {
+          const o = owner[c];
+          if (o < 0) owner[c] = r;
+          else { const ra = find(o), rb = find(r); if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb); }
+        }
+      });
+      const byRoot = new Map();
+      runs.forEach((_, r) => { const root = find(r); if (!byRoot.has(root)) byRoot.set(root, []); byRoot.get(root).push(r); });
+      const groups = [];
+      for (const ids of byRoot.values()) {
+        const set = new Set(), hset = new Set(), vset = new Set();
+        const g = { hasH: false, hasV: false, maxLen: 0, fourHorizontal: false };
+        for (const r of ids) {
+          const run = runs[r];
+          for (const c of run.cells) { set.add(c); (run.horizontal ? hset : vset).add(c); }
+          if (run.horizontal) g.hasH = true; else g.hasV = true;
+          if (run.cells.length > g.maxLen) g.maxLen = run.cells.length;
+          if (run.cells.length === 4) g.fourHorizontal = run.horizontal;
+        }
+        g.cells = [...set].sort((p, q) => p - q);
+        g.cellSet = set;
+        g.inter = [...hset].filter(c => vset.has(c)).sort((p, q) => p - q);
+        g.color = color[g.cells[0]];
+        groups.push(g);
+      }
+      groups.sort((p, q) => p.cells[0] - q.cells[0]);
+      return groups;
+    }
+
+    static _specialFor(g) {
+      if (g.maxLen >= 5) return COLOR_BOMB;
+      if (g.hasH && g.hasV) return BOMB;
+      if (g.maxLen === 4) return g.fourHorizontal ? ROCKET_V : ROCKET_H;
+      return NONE;
+    }
+
+    _anchor(g, special, swap) {
+      if (swap) for (const s of swap) if (g.cellSet.has(s)) return s;
+      if (special === BOMB) return g.inter[0];
+      const w = this.w;
+      let best = g.cells[0], by = Math.floor(best / w), bx = best % w;
+      for (const c of g.cells) {
+        const y = Math.floor(c / w), x = c % w;
+        if (y > by || (y === by && x < bx)) { best = c; by = y; bx = x; }
+      }
+      return best;
+    }
+
+    _hit(i, ctx) {
+      if (this.kind[i] === VOID || ctx.hitMark[i]) return;
+      ctx.hitMark[i] = 1; ctx.hitList.push(i);
+    }
+    _trigger(i, ctx) {
+      if (this.kind[i] === TILE && this.special[i] !== NONE && !ctx.triggered[i]) { ctx.triggered[i] = 1; ctx.queue.push(i); }
+    }
+    _ctx() {
+      return { hitMark: new Uint8Array(this.n), hitList: [], triggered: new Uint8Array(this.n), queue: [] };
+    }
+
+    _mostCommonColor() {
+      const counts = new Array(this.numColors).fill(0);
+      for (let i = 0; i < this.n; i++) { const c = this.color[i]; if (c >= 0) counts[c]++; }
+      let best = -1, bestN = 0;
+      for (let c = 0; c < this.numColors; c++) if (counts[c] > bestN) { best = c; bestN = counts[c]; }
+      return best;
+    }
+
+    _area(c) {
+      const s = this.special[c], w = this.w, h = this.h, n = this.n, y = Math.floor(c / w), x = c % w, out = [];
+      if (s === ROCKET_H) for (let k = y * w; k < y * w + w; k++) out.push(k);
+      else if (s === ROCKET_V) for (let k = x; k < n; k += w) out.push(k);
+      else if (s === BOMB) {
+        for (let yy = Math.max(0, y - 1); yy < Math.min(h, y + 2); yy++)
+          for (let xx = Math.max(0, x - 1); xx < Math.min(w, x + 2); xx++) out.push(yy * w + xx);
+      } else if (s === COLOR_BOMB) {
+        const col = this._mostCommonColor();
+        out.push(c);
+        if (col >= 0) for (let i = 0; i < n; i++) if (this.color[i] === col) out.push(i);
+      }
+      return out;
+    }
+
+    _comboArea(sa, sb, b) {
+      const w = this.w, h = this.h, n = this.n, y = Math.floor(b / w), x = b % w, out = [];
+      if (sa === BOMB && sb === BOMB) {
+        for (let yy = Math.max(0, y - 2); yy < Math.min(h, y + 3); yy++)
+          for (let xx = Math.max(0, x - 2); xx < Math.min(w, x + 3); xx++) out.push(yy * w + xx);
+        return out;
+      }
+      const both = isRocket(sa) && isRocket(sb);
+      const r0 = both ? y : Math.max(0, y - 1), r1 = both ? y : Math.min(h - 1, y + 1);
+      const c0 = both ? x : Math.max(0, x - 1), c1 = both ? x : Math.min(w - 1, x + 1);
+      for (let r = r0; r <= r1; r++) for (let k = r * w; k < r * w + w; k++) out.push(k);
+      for (let c = c0; c <= c1; c++) for (let k = c; k < n; k += w) out.push(k);
+      return out;
+    }
+
+    _runTriggers(ctx, res) {
+      let head = 0;
+      while (head < ctx.queue.length) {
+        const c = ctx.queue[head++];
+        res.specialsTriggered++;
+        for (const e of this._area(c)) { this._hit(e, ctx); this._trigger(e, ctx); }
+      }
+    }
+
+    _applyHits(cells, res) {
+      cells.sort((p, q) => p - q);
+      for (const i of cells) {
+        const k = this.kind[i];
+        if (k === BOX || k === STONE) {
+          res.obstacleHits++;
+          this.hp[i]--;
+          if (this.hp[i] <= 0) {
+            if (k === BOX) this.boxesDestroyed++; else this.stonesDestroyed++;
+            this.kind[i] = EMPTY; this.hp[i] = 0;
+          }
+        } else {
+          if (k === TILE) {
+            const col = this.color[i];
+            if (col >= 0) this.cleared[col]++;
+            this.kind[i] = EMPTY; this.color[i] = -1; this.special[i] = NONE;
+            res.tilesCleared++;
+          }
+          if (this.ice[i] > 0) { this.ice[i]--; if (this.ice[i] === 0) this.iceCleared++; }
+        }
+      }
+    }
+
+    _wave(groups, swap, res) {
+      const w = this.w, h = this.h;
+      const plans = groups.map(g => { const sp = GameState._specialFor(g); return [sp, sp !== NONE ? this._anchor(g, sp, swap) : -1]; });
+      const ctx = this._ctx();
+      for (const g of groups) for (const c of g.cells) { this._hit(c, ctx); this._trigger(c, ctx); }
+      this._runTriggers(ctx, res);
+      const adjMark = new Uint8Array(this.n), adj = [];
+      const addAdj = nb => {
+        const k = this.kind[nb];
+        if ((k === BOX || k === STONE) && !ctx.hitMark[nb] && !adjMark[nb]) { adjMark[nb] = 1; adj.push(nb); }
+      };
+      for (const g of groups) for (const c of g.cells) {
+        const y = Math.floor(c / w), x = c % w;
+        if (y > 0) addAdj(c - w);
+        if (x > 0) addAdj(c - 1);
+        if (x < w - 1) addAdj(c + 1);
+        if (y < h - 1) addAdj(c + w);
+      }
+      const hits = ctx.hitList.concat(adj);
+      this._applyHits(hits, res);
+      const created = [];
+      groups.forEach((g, gi) => {
+        const [sp, anchor] = plans[gi];
+        if (sp === NONE) return;
+        this.kind[anchor] = TILE;
+        this.color[anchor] = sp === COLOR_BOMB ? -1 : g.color;
+        this.special[anchor] = sp;
+        res.specialsCreated++;
+        created.push(anchor);
+      });
+      this._gravityRefill();
+      res.waves++;
+      this._report(res, hits, created);
+    }
+
+    _activation(a, b, res) {
+      const n = this.n, kind = this.kind, color = this.color, special = this.special, ctx = this._ctx();
+      const sa = special[a], sb = special[b];
+      if (sa !== NONE && sb !== NONE) {
+        if (sa === COLOR_BOMB && sb === COLOR_BOMB) {
+          ctx.triggered[a] = ctx.triggered[b] = 1;
+          res.specialsTriggered += 2;
+          for (let i = 0; i < n; i++) { this._hit(i, ctx); this._trigger(i, ctx); }
+        } else if (sa === COLOR_BOMB || sb === COLOR_BOMB) {
+          const cb = sa === COLOR_BOMB ? a : b, other = cb === a ? b : a;
+          const c = color[other], t = special[other];
+          ctx.triggered[cb] = 1; res.specialsTriggered++;
+          this._hit(cb, ctx);
+          ctx.triggered[other] = 1; ctx.queue.push(other);
+          for (let i = 0; i < n; i++) {
+            if (i === a || i === b) continue;
+            if (kind[i] === TILE && color[i] === c) {
+              if (special[i] === NONE) special[i] = t;
+              if (!ctx.triggered[i]) { ctx.triggered[i] = 1; ctx.queue.push(i); }
+            }
+          }
+        } else {
+          ctx.triggered[a] = ctx.triggered[b] = 1;
+          res.specialsTriggered += 2;
+          this._hit(a, ctx); this._hit(b, ctx);
+          for (const e of this._comboArea(sa, sb, b)) { this._hit(e, ctx); this._trigger(e, ctx); }
+        }
+      } else {
+        const sCell = sa !== NONE ? a : b, other = sCell === a ? b : a;
+        let t = color[a]; color[a] = color[b]; color[b] = t;
+        t = special[a]; special[a] = special[b]; special[b] = t;
+        if (special[other] === COLOR_BOMB) {
+          const c = color[sCell];
+          ctx.triggered[other] = 1; res.specialsTriggered++;
+          this._hit(other, ctx);
+          for (let i = 0; i < n; i++) if (color[i] === c) { this._hit(i, ctx); this._trigger(i, ctx); }
+        } else {
+          ctx.triggered[other] = 1; ctx.queue.push(other);
+        }
+      }
+      this._runTriggers(ctx, res);
+      const hits = ctx.hitList.slice();
+      this._applyHits(hits, res);
+      this._gravityRefill();
+      res.waves++;
+      this._report(res, hits, []);
+    }
+
+    _report(res, hits, created) {
+      if (!this.waveListener) return;
+      this.waveListener({ index: res.waves - 1, hits: hits.slice().sort((p, q) => p - q), created, board: this.snapshot() });
+    }
+
+    _gravityRefill() {
+      const w = this.w, h = this.h;
+      for (let x = 0; x < w; x++) {
+        let seg = [], top = true;
+        for (let y = 0; y < h; y++) {
+          const i = y * w + x, k = this.kind[i];
+          if (k === BOX || k === STONE) { this._settle(seg, top); seg = []; top = false; }
+          else if (k !== VOID) seg.push(i);
+        }
+        this._settle(seg, top);
+      }
+    }
+
+    _settle(seg, refill) {
+      if (!seg.length) return;
+      const tiles = [];
+      for (const i of seg) if (this.kind[i] === TILE) tiles.push([this.color[i], this.special[i]]);
+      const empties = seg.length - tiles.length;
+      if (empties === 0) return;
+      seg.forEach((i, k) => {
+        if (k < empties) { this.kind[i] = EMPTY; this.color[i] = -1; this.special[i] = NONE; }
+        else { this.kind[i] = TILE; [this.color[i], this.special[i]] = tiles[k - empties]; }
+      });
+      if (refill) {
+        for (let k = empties - 1; k >= 0; k--) {
+          const i = seg[k];
+          this.kind[i] = TILE; this.color[i] = this.rng.nextInt(this.numColors); this.special[i] = NONE;
+        }
+      }
+    }
+
+    _fillNoMatch(positions) {
+      const color = this.color, w = this.w;
+      for (const i of positions) {
+        const x = i % w;
+        let c;
+        for (;;) {
+          c = this.rng.nextInt(this.numColors);
+          if (x >= 2 && color[i - 1] === c && color[i - 2] === c) continue;
+          if (i >= 2 * w && color[i - w] === c && color[i - 2 * w] === c) continue;
+          break;
+        }
+        color[i] = c;
+      }
+    }
+
+    _ensurePlayable() {
+      if (this.hasValidMove()) return;
+      this.shuffles++;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const pos = [];
+        for (let i = 0; i < this.n; i++) if (this.kind[i] === TILE && this.special[i] === NONE) pos.push(i);
+        for (const p of pos) this.color[p] = -1;
+        this._fillNoMatch(pos);
+        if (!this.hasAnyMatch() && this.hasValidMove()) return;
+      }
+      this.status = STUCK;
+    }
+
+    snapshot() {
+      const rows = [];
+      for (let y = 0; y < this.h; y++) {
+        const cells = [];
+        for (let x = 0; x < this.w; x++) {
+          const i = y * this.w + x, k = this.kind[i];
+          let s;
+          if (k === VOID) s = '##';
+          else if (k === EMPTY) s = '..';
+          else if (k === BOX) s = 'B' + this.hp[i];
+          else if (k === STONE) s = 'S' + this.hp[i];
+          else if (this.special[i] === COLOR_BOMB) s = '**';
+          else s = this.color[i] + SPECIAL_CHARS[this.special[i]];
+          cells.push(s + this.ice[i]);
+        }
+        rows.push(cells.join(','));
+      }
+      return rows.join('/');
+    }
+
+    counters() {
+      return [this.movesLeft, this.movesUsed, this.status, this.boxesDestroyed, this.stonesDestroyed, this.iceCleared,
+        this.totalWaves, this.totalTilesCleared, this.totalSpecialsCreated, this.totalSpecialsTriggered, this.shuffles]
+        .concat(this.cleared);
+    }
+  }
+
+  // --------------------------------------------------------------- agents
+  class RandomAgent {
+    constructor(seed) { this.name = 'random'; this.rng = new Rng(seed); }
+    choose(st) { const m = st.validMoves(); return m[this.rng.nextInt(m.length)]; }
+  }
+
+  function greedyScore(goals, before, sim, res) {
+    let score = 0;
+    goals.forEach((g, k) => {
+      const p0 = Math.min(before[k], g.target), p1 = Math.min(sim.progress(k), g.target);
+      score += Math.floor((p1 - p0) * 10000 / g.target);
+    });
+    if (sim.status === WON) score += 1000000;
+    return score + res.specialsCreated * 50 + res.tilesCleared;
+  }
+
+  class GreedyAgent {
+    constructor(seed) { this.name = 'greedy'; this.rng = new Rng(seed); }
+    choose(st) {
+      const moves = st.validMoves(), det = this.rng.nextU64(), before = st.goalProgress();
+      let best = -Infinity, bestMoves = [];
+      for (const m of moves) {
+        const sim = st.clone();
+        sim.rng = new Rng(det);
+        const res = sim.applyMove(m[0], m[1]);
+        const s = greedyScore(st.goals, before, sim, res);
+        if (s > best) { best = s; bestMoves = [m]; } else if (s === best) bestMoves.push(m);
+      }
+      return bestMoves[this.rng.nextInt(bestMoves.length)];
+    }
+  }
+
+  class MctsAgent {
+    constructor(seed, iterations = 200, rolloutDepth = 3, exploration = 0.7) {
+      this.name = 'mcts' + iterations; this.rng = new Rng(seed);
+      this.iterations = iterations; this.rolloutDepth = rolloutDepth; this.c = exploration;
+    }
+    choose(st) {
+      const rootMoves = st.validMoves();
+      if (rootMoves.length === 1) return rootMoves[0];
+      const key = m => m[0] * 4099 + m[1];
+      const root = { move: null, parent: null, children: new Map(), visits: 0, total: 0 };
+      for (let it = 0; it < this.iterations; it++) {
+        const sim = st.clone();
+        sim.rng = new Rng(this.rng.nextU64());
+        let node = root;
+        while (sim.status === PLAYING) {
+          const avail = node === root ? rootMoves : sim.validMoves();
+          const untried = avail.filter(m => !node.children.has(key(m)));
+          if (untried.length) {
+            const m = untried[this.rng.nextInt(untried.length)];
+            const child = { move: m, parent: node, children: new Map(), visits: 0, total: 0 };
+            node.children.set(key(m), child);
+            sim.applyMove(m[0], m[1]);
+            node = child;
+            break;
+          }
+          const logN = Math.log(node.visits);
+          let bestV = -1, bestC = null;
+          for (const m of avail) {
+            const ch = node.children.get(key(m));
+            const v = ch.total / ch.visits + this.c * Math.sqrt(logN / ch.visits);
+            if (v > bestV) { bestV = v; bestC = ch; }
+          }
+          sim.applyMove(bestC.move[0], bestC.move[1]);
+          node = bestC;
+        }
+        for (let d = 0; sim.status === PLAYING && d < this.rolloutDepth; d++) {
+          const ms = sim.validMoves();
+          const m = ms[this.rng.nextInt(ms.length)];
+          sim.applyMove(m[0], m[1]);
+        }
+        const r = sim.status === WON ? 0.6 + 0.4 * sim.movesLeft / st.movesTotal : 0.6 * sim.progressFraction();
+        for (let x = node; x; x = x.parent) { x.visits++; x.total += r; }
+      }
+      let best = null;
+      for (const m of rootMoves) {
+        const ch = root.children.get(key(m));
+        if (!ch) continue;
+        if (!best || ch.visits > best.visits || (ch.visits === best.visits && ch.total > best.total)) best = ch;
+      }
+      return best.move;
+    }
+  }
+
+  function makeAgent(spec, seed) {
+    if (spec === 'random') return new RandomAgent(seed);
+    if (spec === 'greedy') return new GreedyAgent(seed);
+    if (spec.startsWith('mcts')) {
+      let body = spec.slice(4), depth = 3;
+      const d = body.indexOf('d');
+      if (d >= 0) { depth = +body.slice(d + 1); body = body.slice(0, d); }
+      return new MctsAgent(seed, +body, depth);
+    }
+    throw new Error('unknown agent ' + spec);
+  }
+
+  const gameSeed = (levelId, run) => derive(fnv1a64(levelId), run);
+  const agentSeed = (levelId, spec, run) => derive(fnv1a64(levelId + '/' + spec), run);
+
+  const api = {
+    Rng, fnv1a64, derive, GameState, validateLevel, RandomAgent, GreedyAgent, MctsAgent, makeAgent,
+    gameSeed, agentSeed, STATUS_NAMES,
+    VOID, EMPTY, TILE, BOX, STONE, NONE, ROCKET_H, ROCKET_V, BOMB, COLOR_BOMB, PLAYING, WON, LOST, STUCK
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Kahin = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+{
+// ------------------------------------------------------------- settings
+// Change CONTACT before you share the page. Records follow docs/TELEMETRY.md (v1).
+const CONTACT = 'Yusuf Serhat Temel, yusuf107tml@gmail.com';
+const BUILD = 'web-playtest-0.1', RULES = '0.1';
+const K = self.Kahin;
+const LEVELS = [{"id":"L01","name":"First steps","width":8,"height":8,"colors":5,"moves":15,"grid":["........","........","........","........","........","........","........","........"],"goals":[{"type":"color","color":0,"count":30}]},{"id":"L02","name":"Two colors","width":8,"height":8,"colors":5,"moves":18,"grid":["........","........","........","........","........","........","........","........"],"goals":[{"type":"color","color":1,"count":40},{"type":"color","color":3,"count":40}]},{"id":"L03","name":"Thin ice","width":8,"height":8,"colors":5,"moves":12,"grid":["........",".IIIIII.",".IIIIII.",".IIIIII.",".IIIIII.","........","........","........"],"goals":[{"type":"ice"}]},{"id":"L04","name":"Crates","width":8,"height":8,"colors":5,"moves":14,"grid":["........","........","........","........","........","BBBBBBBB","BBBBBBBB","........"],"goals":[{"type":"box"}]},{"id":"L05","name":"Octagon","width":9,"height":9,"colors":5,"moves":18,"grid":["##.....##","#.......#",".........",".........",".........",".........",".........","#.......#","##.....##"],"goals":[{"type":"color","color":2,"count":45},{"type":"color","color":4,"count":45}]},{"id":"L06","name":"Stone ring","width":8,"height":8,"colors":5,"moves":16,"grid":["........","........","..SSSS..","..S..S..","..S..S..","..SSSS..","........","........"],"goals":[{"type":"stone"}]},{"id":"L07","name":"Double ice","width":8,"height":8,"colors":5,"moves":16,"grid":["........","........","........","DDDDDDDD","DDDDDDDD","........","........","........"],"goals":[{"type":"ice"}]},{"id":"L08","name":"Six colors","width":8,"height":8,"colors":6,"moves":21,"grid":["........","........","........","........","........","........","........","........"],"goals":[{"type":"color","color":0,"count":30},{"type":"color","color":5,"count":30}]},{"id":"L09","name":"Locked corners","width":8,"height":8,"colors":5,"moves":15,"grid":["BB....BB","B..II..B","...II...",".IIIIII.",".IIIIII.","...II...","B..II..B","BB....BB"],"goals":[{"type":"box"},{"type":"ice"}]},{"id":"L10","name":"Pillars","width":9,"height":9,"colors":5,"moves":10,"grid":[".........",".........",".........","..S...S..","..S...S..","..S...S..","..S...S..",".........","........."],"goals":[{"type":"stone"},{"type":"color","color":1,"count":30}]},{"id":"L11","name":"Frozen floor","width":8,"height":8,"colors":6,"moves":16,"grid":["........","........","........","........","IIIIIIII","IIIIIIII","IIIIIIII","IIIIIIII"],"goals":[{"type":"ice"}]},{"id":"L12","name":"Fortress","width":9,"height":9,"colors":6,"moves":16,"grid":[".........",".SSS.SSS.",".S.....S.",".S.DDD.S.","...DDD...",".S.DDD.S.",".S.....S.",".SSS.SSS.","........."],"goals":[{"type":"ice"}]},{"id":"L13","name":"Diamond","width":9,"height":9,"colors":5,"moves":13,"grid":["###...###","##.....##","#.......#",".........",".........",".........","#.......#","##.....##","###...###"],"goals":[{"type":"color","color":2,"count":36}]},{"id":"L14","name":"Ice river","width":8,"height":8,"colors":5,"moves":12,"grid":["...DD...","...DD...","...DD...","...DD...","...DD...","...DD...","...DD...","...DD..."],"goals":[{"type":"ice"}]},{"id":"L15","name":"Crate wall","width":8,"height":8,"colors":5,"moves":15,"grid":["........","........","........","BBB..BBB","BBB..BBB","........","........","........"],"goals":[{"type":"box"}]},{"id":"L16","name":"Checkerboard","width":8,"height":8,"colors":5,"moves":12,"grid":["........",".I.I.I.I","I.I.I.I.",".I.I.I.I","I.I.I.I.",".I.I.I.I","I.I.I.I.","........"],"goals":[{"type":"ice"}]},{"id":"L17","name":"Twin rooms","width":9,"height":8,"colors":5,"moves":13,"grid":["....#....","....#....","....#....",".........",".........","....#....","....#....","....#...."],"goals":[{"type":"color","color":0,"count":25},{"type":"color","color":4,"count":25}]},{"id":"L18","name":"Stone garden","width":8,"height":8,"colors":5,"moves":12,"grid":["........",".S....S.","...SS...","........","........","...SS...",".S....S.","........"],"goals":[{"type":"stone"},{"type":"color","color":3,"count":20}]},{"id":"L19","name":"Narrow pass","width":6,"height":9,"colors":5,"moves":12,"grid":["......","......","......","......","......","......","......","......","......"],"goals":[{"type":"color","color":1,"count":30}]},{"id":"L20","name":"Deep freeze","width":8,"height":8,"colors":5,"moves":14,"grid":["........","........","........","IIIIIIII","DDDDDDDD","DDDDDDDD","IIIIIIII","........"],"goals":[{"type":"ice"}]},{"id":"L21","name":"Crate corners","width":9,"height":9,"colors":5,"moves":13,"grid":[".........",".........","B..III..B","B..IDI..B","BB.DDD.BB","B..IDI..B","B..III..B",".........","........."],"goals":[{"type":"box"},{"type":"ice"}]},{"id":"L22","name":"Hourglass","width":8,"height":9,"colors":5,"moves":11,"grid":["........","#......#","##IIII##","##IDDI##","##IDDI##","##IDDI##","##IIII##","#......#","........"],"goals":[{"type":"ice"}]},{"id":"L23","name":"Six-color crates","width":8,"height":8,"colors":6,"moves":15,"grid":["........","........","........","........",".BBBBBB.",".BBBBBB.","........","........"],"goals":[{"type":"box"}]},{"id":"L24","name":"Stone rows","width":9,"height":9,"colors":5,"moves":14,"grid":[".........",".........",".SSS.SSS.",".........","...SSS...",".........",".SSS.SSS.",".........","........."],"goals":[{"type":"stone"}]},{"id":"L25","name":"Cellar","width":8,"height":8,"colors":5,"moves":12,"grid":["........","........","........","........","........","B......B","BB....BB","BBBBBBBB"],"goals":[{"type":"box"}]},{"id":"L26","name":"Islands","width":9,"height":9,"colors":5,"moves":15,"grid":["....#....","....#....","....#....",".........","###...###",".........","....#....","....#....","....#...."],"goals":[{"type":"color","color":2,"count":30},{"type":"color","color":3,"count":30}]},{"id":"L27","name":"Three goals","width":8,"height":8,"colors":5,"moves":12,"grid":["B......B","........","..IIII..","..IIII..","........","........","B......B","BB....BB"],"goals":[{"type":"color","color":0,"count":20},{"type":"ice"},{"type":"box"}]},{"id":"L28","name":"Cross","width":9,"height":9,"colors":5,"moves":14,"grid":["###...###","###.I.###","###.I.###","...III...",".IIIIIII.","...III...","###.I.###","###.I.###","###...###"],"goals":[{"type":"ice"}]},{"id":"L29","name":"Vault","width":9,"height":9,"colors":5,"moves":14,"grid":[".........",".........",".........",".........",".........","..SSSSS..","..SBBBS..","..SBBBS..","..SSSSS.."],"goals":[{"type":"stone"},{"type":"box"}]},{"id":"L30","name":"Final exam","width":9,"height":9,"colors":6,"moves":20,"grid":[".........",".S.....S.","..DDDDD..","..D.S.D..","..DSSSD..","..D.S.D..","..DDDDD..",".S.....S.","........."],"goals":[{"type":"ice"},{"type":"stone"}]}];
+const params = new URLSearchParams(location.search);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// ?pool=L01-L12 (or a comma list) limits which levels can be drawn, e.g. for a pilot
+function parsePool(s) {
+  const all = LEVELS.map(l => l.id);
+  if (!s) return all;
+  const ids = new Set();
+  for (const raw of s.split(',')) {
+    const part = raw.trim(), m = part.match(/^L(\d+)\s*-\s*L?(\d+)$/i);
+    if (m) for (let i = +m[1]; i <= +m[2]; i++) ids.add('L' + String(i).padStart(2, '0'));
+    else if (part) ids.add(part.toUpperCase());
+  }
+  const pool = all.filter(id => ids.has(id));
+  return pool.length ? pool : all;
+}
+const POOL = parsePool(params.get('pool'));
+const N_LEVELS = params.get('levels') === 'all' ? POOL.length : clamp(Math.round(+params.get('levels') || 6), 1, POOL.length);
+const MINUTES = Math.max(10, Math.round((3 + 2.5 * N_LEVELS) / 5) * 5);
+const MAX_ATTEMPTS = clamp(Math.round(+params.get('attempts') || 3), 1, 10);
+const PRACTICE = { id: 'P0', name: 'Practice', width: 7, height: 7, colors: 4, moves: 15,
+  grid: ['.......', '.......', '.......', '.......', '.......', '.......', '.......'],
+  goals: [{ type: 'color', color: 0, count: 12 }] };
+const GEM = ['#ef4444', '#22c55e', '#3b82f6', '#facc15', '#a855f7', '#f97316'];
+
+// ---------------------------------------------------------------- words
+const T = {
+  tr: {
+    title: 'Kâhin oyun testi',
+    lede: 'Bir match-3 oyununun birkaç bölümünü oynayacaksın. Ölçtüğümüz şey senin becerin değil, bölümlerin ne kadar zor olduğu.',
+    info: () => [
+      ['Ne için?', 'Kâhin adlı kişisel bir proje için. Oyuncuların bölümleri geçme oranı, yapay zekâ ajanlarının aynı bölümler için yaptığı tahminlerle karşılaştırılacak.'],
+      ['Ne kaydediliyor?', 'Hangi bölümü kaçıncı denemede oynadığın, yaptığın hamleler, sonuç, kalan hamle ve süre. Kayıtlar rastgele bir oyuncu koduyla tutulur.'],
+      ['Ne kaydedilmiyor?', 'Adın, e-postan, konumun ya da cihazına ait herhangi bir bilgi.'],
+      ['Kayıtlar nerede?', 'Yalnızca bu cihazda. Sonunda sonuç dosyasını araştırmacıya sen gönderirsin; göndermezsen hiçbir yere gitmez.'],
+      ['Ne kadar sürer?', `Yaklaşık ${MINUTES} dakika: kısa bir alıştırma, sonra ${N_LEVELS} bölüm, her bölüm için en fazla ${MAX_ATTEMPTS} deneme.`],
+      ['Gönüllülük', 'İstediğin an bırakabilirsin. Bıraktığında o ana kadarki sonuçları gönderip göndermemek de sana kalmış.'],
+      ['Soruların için', CONTACT]
+    ],
+    consent: '18 yaşından büyüğüm, yukarıdakileri okudum ve katılmayı kabul ediyorum.',
+    start: 'Başla', resume: 'Kaldığın yerden devam et',
+    resumeText: 'Bu cihazda yarım kalmış bir test var. Kaldığın bölümden devam edebilirsin.',
+    practiceTag: 'Alıştırma', practiceTag2: 'Bu oyun kaydedilmez.',
+    practiceHelp: 'Komşu iki taşı kaydırarak ya da sırayla dokunarak yer değiştir; üç ya da daha fazlasını hizala. Dörtlü roket, L ya da T bomba, beşli renk bombası yapar. Hedefleri hamlelerin bitmeden topla.',
+    skipPractice: 'Alıştırmayı bitir, teste başla',
+    testTag: (i, n) => `Bölüm ${i} / ${n}`, testTag2: (a, m) => `Deneme ${a} / ${m}`,
+    skipLevel: 'Bu bölümü geç', finish: 'Testi bitir', finishSure: 'Bitirmek için tekrar bas',
+    movesLeft: 'hamle', won: 'Bölüm tamam', lost: 'Hamle bitti', stuck: 'Hamle kalmadı',
+    wonText: u => `${u} hamlede bitirdin.`, lostText: p => `Hedeflerin %${p}'ine ulaştın.`,
+    lastTry: 'Bu bölümdeki denemelerin bitti.',
+    retry: 'Tekrar dene', nextLevel: 'Sonraki bölüm', toResults: 'Sonuçlara geç',
+    practiceAgain: 'Bir alıştırma daha', startTest: 'Teste başla',
+    doneTitle: 'Teşekkürler!',
+    doneSummary: (w, n, a) => `${n} bölümden ${w} tanesini geçtin; toplam ${a} deneme yaptın.`,
+    doneHelp: 'Sonuç dosyasını indir ve araştırmacıya gönder (WhatsApp ya da e-posta olabilir). Dosyada adın ya da iletişim bilgin yok.',
+    download: 'Sonuç dosyasını indir', copy: 'Kopyala', copied: 'Kopyalandı.', saved: 'Dosya kaydedildi.',
+    noDownload: 'Dosya burada indirilemiyor. Aşağıdaki metni kopyalayıp gönder.',
+    copyFail: 'Kopyalanamadı. Aşağıdaki metni seçip kopyala.', showData: 'Dosyanın içeriğini göster',
+    deviceCount: n => `Bu cihazda ${n} kayıt var.`, newPlayer: 'Bu cihazda başka biri oynayacak',
+    clear: 'Bu cihazdaki kayıtları sil', clearSure: 'Silmek için tekrar bas. Geri alınamaz.', cleared: 'Kayıtlar silindi.',
+    foot: 'Kâhin, oyun yapay zekâsı ve bölüm tasarımı üzerine kişisel bir proje.'
+  },
+  en: {
+    title: 'Kâhin playtest',
+    lede: 'You will play a few levels of a match-3 game. We are measuring how hard the levels are, not how good you are.',
+    info: () => [
+      ['What is it for?', 'Kâhin, a personal project. How often players pass each level will be compared with what AI agents predict for the same levels.'],
+      ['What is recorded?', 'Which level you played and on which attempt, your moves, the result, the moves left and the time. Records are kept under a random player code.'],
+      ['What is not recorded?', 'Your name, e-mail, location or anything about your device.'],
+      ['Where are the records?', 'Only on this device. At the end you send the results file to the researcher yourself; if you do not, it goes nowhere.'],
+      ['How long does it take?', `About ${MINUTES} minutes: a short practice, then ${N_LEVELS} levels with at most ${MAX_ATTEMPTS} attempts each.`],
+      ['Taking part', 'You can stop at any time. If you stop, it is also up to you whether to send the results so far.'],
+      ['Questions', CONTACT]
+    ],
+    consent: 'I am over 18, I have read the above and I agree to take part.',
+    start: 'Start', resume: 'Continue where you left off',
+    resumeText: 'There is an unfinished playtest on this device. You can continue from your level.',
+    practiceTag: 'Practice', practiceTag2: 'This game is not recorded.',
+    practiceHelp: 'Swipe, or tap two neighbouring gems one after the other, to swap them and line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Reach the goals before you run out of moves.',
+    skipPractice: 'End practice, start the test',
+    testTag: (i, n) => `Level ${i} of ${n}`, testTag2: (a, m) => `Attempt ${a} of ${m}`,
+    skipLevel: 'Skip this level', finish: 'End the test', finishSure: 'Press again to end',
+    movesLeft: 'moves', won: 'Level complete', lost: 'Out of moves', stuck: 'No moves left',
+    wonText: u => `Done in ${u} moves.`, lostText: p => `You reached ${p}% of the goals.`,
+    lastTry: 'No attempts left on this level.',
+    retry: 'Try again', nextLevel: 'Next level', toResults: 'See results',
+    practiceAgain: 'Practice again', startTest: 'Start the test',
+    doneTitle: 'Thank you!',
+    doneSummary: (w, n, a) => `You passed ${w} of ${n} levels in ${a} attempts.`,
+    doneHelp: 'Download the results file and send it to the researcher (WhatsApp or e-mail is fine). The file has no name or contact details in it.',
+    download: 'Download the results file', copy: 'Copy', copied: 'Copied.', saved: 'File saved.',
+    noDownload: 'The file cannot be downloaded here. Copy the text below and send it.',
+    copyFail: 'Could not copy. Select the text below and copy it.', showData: 'Show what is in the file',
+    deviceCount: n => `${n} records on this device.`, newPlayer: 'Someone else will play on this device',
+    clear: 'Delete the records on this device', clearSure: 'Press again to delete. This cannot be undone.', cleared: 'Records deleted.',
+    foot: 'Kâhin is a personal project on game AI and level design.'
+  }
+};
+let lang = params.get('lang') === 'en' ? 'en' : 'tr';
+const t = k => T[lang][k];
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// --------------------------------------------------------------- random
+function randHex(bytes) {
+  const b = new Uint8Array(bytes);
+  crypto.getRandomValues(b);
+  return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+}
+function randSeed() {
+  const a = new Uint32Array(2);
+  crypto.getRandomValues(a);
+  return ((BigInt(a[0]) << 32n) | BigInt(a[1])).toString();
+}
+function randInt(n) {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % n;
+}
+function shuffled(xs) {
+  const a = xs.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------------------------------------------------------------- store
+// db.records: every finished attempt on this device (all players), in TELEMETRY.md v1 format
+// db.player:  the current player: id, plan of levels, position, and the attempt in progress
+const KEY = 'kahin.playtest.v1';
+let db = { records: [], player: null };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.records)) db = s; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+const session = 's-' + randHex(4);
+
+function record(open, result, movesLeft, endT) {
+  return { v: 1, build: BUILD, rules: RULES, player: db.player.id, session: open.session,
+    level: open.level, attempt: open.attempt, seed: open.seed, moves: open.moves, result,
+    movesLeft, durationMs: Math.max(0, Math.round(endT - open.t0)), startedAt: open.startedAt };
+}
+// an attempt left open by a reload or a closed tab counts as quit
+if (db.player && db.player.open) {
+  const o = db.player.open;
+  db.records.push(record(o, 'quit', o.movesLeft, o.lastT || o.t0));
+  db.player.open = null;
+  save();
+}
+
+// --------------------------------------------------------------- drawing
+let state = null, shown = '', busy = false, sel = -1, cursor = 0, mode = 'practice';
+function gemSvg(c, sp) {
+  if (sp === 4) return '<svg viewBox="0 0 100 100"><use href="#cb"/></svg>';
+  let s = `<svg viewBox="0 0 100 100" style="color:${GEM[c]}"><use href="#g${c}"/>`;
+  if (sp === 1) s += '<use href="#sh"/>'; else if (sp === 2) s += '<use href="#sv"/>'; else if (sp === 3) s += '<use href="#sb"/>';
+  return s + '</svg>';
+}
+function iceStyle(n) {
+  if (!n) return '';
+  const a = n === 1 ? .38 : .7;
+  return `<i class="ice" style="background:linear-gradient(135deg,rgba(214,240,255,${a}),rgba(160,210,245,${a * .8}));box-shadow:inset 0 0 0 2px rgba(255,255,255,${a})"></i>`;
+}
+function cellHtml(tok) {
+  const c0 = tok[0], c1 = tok[1], ice = +tok[2];
+  if (c0 === '#') return ['void', ''];
+  if (c0 === '.') return ['', iceStyle(ice)];
+  if (c0 === 'B') return ['ob', '<svg viewBox="0 0 100 100"><use href="#box"/></svg>'];
+  if (c0 === 'S') return ['ob', `<svg viewBox="0 0 100 100"><use href="#st${c1}"/></svg>`];
+  if (c0 === '*') return ['', iceStyle(ice) + gemSvg(0, 4)];
+  return ['', iceStyle(ice) + gemSvg(+c0, '-hvb'.indexOf(c1))];
+}
+const tokens = snap => snap.split('/').flatMap(r => r.split(','));
+function renderBoard(snap, changed) {
+  const board = $('board'), w = state.w;
+  board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
+  board.style.maxWidth = Math.round(w * 64) + 'px';
+  let html = '';
+  tokens(snap).forEach((tok, i) => {
+    const [cls, inner] = cellHtml(tok);
+    const extra = (changed && changed.has(i) && cls !== 'void' ? ' drop' : '') + (i === sel ? ' sel' : '') + (i === cursor ? ' cur' : '');
+    html += `<div class="c ${cls}${extra}" data-i="${i}">${inner}</div>`;
+  });
+  board.innerHTML = html;
+  shown = snap;
+}
+function goalIcon(g) {
+  if (g.type === 'color') return gemSvg(g.color, 0);
+  if (g.type === 'box') return '<svg viewBox="0 0 100 100"><use href="#box"/></svg>';
+  if (g.type === 'stone') return '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
+  return '<svg viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="14" fill="#bfe3f7"/><path d="M24 30 40 46M56 24 74 42M30 70 52 52" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>';
+}
+function renderHud() {
+  $('moves').textContent = state.movesLeft;
+  $('goals').innerHTML = state.goals.map((g, k) => {
+    const p = Math.min(state.progress(k), g.target);
+    return `<div class="goal${p >= g.target ? ' done' : ''}">${goalIcon(g)}<span>${p} / ${g.target}</span></div>`;
+  }).join('');
+}
+
+// --------------------------------------------------------------- screens
+function show(name) {
+  for (const s of ['intro', 'play', 'done']) $('s-' + s).hidden = s !== name;
+  window.scrollTo(0, 0);
+}
+function renderTags() {
+  const p = db.player;
+  if (mode === 'practice') {
+    $('tag').textContent = t('practiceTag');
+    $('tag2').textContent = t('practiceTag2');
+  } else {
+    $('tag').textContent = t('testTag')(Math.min(p.idx + 1, p.plan.length), p.plan.length);
+    $('tag2').textContent = t('testTag2')(Math.max(p.attempt, 1), MAX_ATTEMPTS);
+  }
+  $('help').hidden = mode !== 'practice';
+  $('practice-actions').hidden = mode !== 'practice';
+  $('test-actions').hidden = mode !== 'test';
+}
+function newBoard(lv, seed) {
+  sel = -1;
+  $('banner').classList.remove('show');
+  state = K.GameState.fromLevel(lv, BigInt(seed));
+  cursor = 0;
+  renderBoard(state.snapshot());
+  renderHud();
+  renderTags();
+}
+function startPractice() {
+  mode = 'practice';
+  show('play');
+  newBoard(PRACTICE, randSeed());
+}
+function levelById(id) { return LEVELS.find(l => l.id === id); }
+function startAttempt() {
+  const p = db.player;
+  mode = 'test';
+  p.attempt += 1;
+  const seed = randSeed();
+  const now = Date.now();
+  p.open = { level: p.plan[p.idx], attempt: p.attempt, seed, moves: [], movesLeft: 0, session,
+    t0: now, lastT: now, startedAt: new Date(now).toISOString() };
+  show('play');
+  newBoard(levelById(p.plan[p.idx]), seed);
+  p.open.movesLeft = state.movesLeft;
+  save();
+}
+function closeAttempt(result) {
+  const p = db.player, o = p.open;
+  if (!o) return;
+  const now = Date.now();
+  db.records.push(record(o, result, result === 'quit' ? o.movesLeft : state.movesLeft, now));
+  if (result === 'won') p.passed[o.level] = true;
+  p.open = null;
+  save();
+}
+function nextLevel() {
+  const p = db.player;
+  p.idx += 1;
+  p.attempt = 0;
+  save();
+  if (p.idx >= p.plan.length) return finishTest();
+  startAttempt();
+}
+function continueTest() {
+  const p = db.player;
+  if (p.idx >= p.plan.length) return finishTest();
+  const lv = p.plan[p.idx];
+  if (p.passed[lv] || p.attempt >= MAX_ATTEMPTS) return nextLevel();
+  startAttempt();
+}
+function finishTest() {
+  const p = db.player;
+  if (p.open) closeAttempt('quit');
+  p.done = true;
+  save();
+  renderDone();
+  show('done');
+}
+
+// ---------------------------------------------------------------- moves
+async function play(a, b) {
+  if (busy || !state || state.status !== K.PLAYING) return;
+  if (!state.isValidMove(a, b)) { nudge(a, b); return; }
+  busy = true;
+  sel = -1;
+  const frames = [];
+  state.waveListener = e => frames.push(e);
+  state.applyMove(a, b);
+  state.waveListener = null;
+  if (mode === 'test' && db.player.open) {
+    const o = db.player.open;
+    o.moves.push([a, b]);
+    o.movesLeft = state.movesLeft;
+    o.lastT = Date.now();
+    save();
+  }
+  const speed = reduced ? 0 : 1;
+  const toks = tokens(shown), w = state.w, horiz = Math.abs(a - b) === 1;
+  const ca = document.querySelector(`.c[data-i="${a}"]`), cb = document.querySelector(`.c[data-i="${b}"]`);
+  const lo = Math.min(a, b) === a ? ca : cb, hi = lo === ca ? cb : ca;
+  if (speed && lo && hi) {
+    lo.classList.add(horiz ? 'swapr' : 'swapd'); hi.classList.add(horiz ? 'swapl' : 'swapu');
+    await sleep(150);
+  }
+  const lo_i = Math.min(a, b), hi_i = Math.max(a, b);
+  [toks[lo_i], toks[hi_i]] = [toks[hi_i], toks[lo_i]];
+  const rows = [];
+  for (let y = 0; y < state.h; y++) rows.push(toks.slice(y * w, y * w + w).join(','));
+  renderBoard(rows.join('/'));
+  for (const f of frames) {
+    for (const i of f.hits) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('pop'); }
+    if (speed) await sleep(190);
+    const before = tokens(shown), changed = new Set();
+    tokens(f.board).forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
+    renderBoard(f.board, changed);
+    renderHud();
+    if (speed) await sleep(170);
+  }
+  const final = state.snapshot();
+  if (final !== shown) {
+    const before = tokens(shown), changed = new Set();
+    tokens(final).forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
+    renderBoard(final, changed);
+  }
+  renderHud();
+  busy = false;
+  if (state.status !== K.PLAYING) endOfGame();
+}
+function nudge(a, b) {
+  for (const i of [a, b]) {
+    const el = document.querySelector(`.c[data-i="${i}"]`);
+    if (el) { el.classList.add('pop', 'ob'); setTimeout(() => el.classList.remove('pop', 'ob'), 250); }
+  }
+}
+// the end-of-game banner is kept as a small spec so a language switch can redraw it
+let banner = null;
+function endOfGame() {
+  const s = state.status, won = s === K.WON;
+  const spec = { status: s, used: state.movesUsed, pct: Math.round(state.progressFraction() * 100), lastTry: false };
+  if (mode === 'practice') {
+    spec.main = ['startTest', () => continueTest()];
+    spec.alt = ['practiceAgain', () => startPractice()];
+  } else {
+    const p = db.player;
+    closeAttempt(K.STATUS_NAMES[s]);
+    const next = p.idx >= p.plan.length - 1 ? 'toResults' : 'nextLevel';
+    if (won || p.attempt >= MAX_ATTEMPTS) {
+      spec.lastTry = !won;
+      spec.main = [next, () => nextLevel()];
+      spec.alt = null;
+    } else {
+      spec.main = ['retry', () => startAttempt()];
+      spec.alt = [next, () => nextLevel()];
+    }
+  }
+  banner = spec;
+  drawBanner();
+  $('banner').classList.add('show');
+  $('b-main').focus();
+}
+function drawBanner() {
+  const b = banner, won = b.status === K.WON;
+  $('b-title').textContent = won ? t('won') : b.status === K.LOST ? t('lost') : t('stuck');
+  $('b-text').textContent = (won ? t('wonText')(b.used) : t('lostText')(b.pct)) + (b.lastTry ? ' ' + t('lastTry') : '');
+  $('b-main').textContent = t(b.main[0]);
+  $('b-alt').hidden = !b.alt;
+  if (b.alt) $('b-alt').textContent = t(b.alt[0]);
+}
+$('b-main').onclick = () => { if (banner && banner.main) banner.main[1](); };
+$('b-alt').onclick = () => { if (banner && banner.alt) banner.alt[1](); };
+$('skip-practice').onclick = () => continueTest();
+$('skip-level').onclick = () => {
+  if (busy) return;
+  if (db.player.open) closeAttempt('quit');
+  nextLevel();
+};
+let finishArmed = 0;
+$('finish').onclick = () => {
+  if (busy) return;
+  if (Date.now() - finishArmed > 4000) {
+    finishArmed = Date.now();
+    $('finish').textContent = t('finishSure');
+    setTimeout(() => { $('finish').textContent = t('finish'); }, 4000);
+    return;
+  }
+  finishTest();
+};
+
+// pointer input: swipe, or tap one gem and then a neighbour
+let down = null;
+$('board').addEventListener('pointerdown', e => {
+  const cell = e.target.closest('.c');
+  if (!cell || !state) return;
+  down = { i: +cell.dataset.i, x: e.clientX, y: e.clientY, size: cell.getBoundingClientRect().width };
+  try { $('board').setPointerCapture(e.pointerId); } catch (err) {}
+});
+$('board').addEventListener('pointermove', e => {
+  if (!down || !state) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < down.size * 0.45) return;
+  const w = state.w, x = down.i % w, y = Math.floor(down.i / w);
+  let nx = x, ny = y;
+  if (Math.abs(dx) > Math.abs(dy)) nx += Math.sign(dx); else ny += Math.sign(dy);
+  const from = down.i;
+  down = null;
+  if (nx < 0 || ny < 0 || nx >= w || ny >= state.h) return;
+  play(from, ny * w + nx);
+});
+$('board').addEventListener('pointerup', () => {
+  if (!down || !state) { down = null; return; }
+  const i = down.i;
+  down = null;
+  if (sel >= 0 && sel !== i) {
+    const a = sel, w = state.w;
+    const adj = Math.abs(a - i) === w || (Math.abs(a - i) === 1 && Math.floor(a / w) === Math.floor(i / w));
+    if (adj) { play(a, i); return; }
+  }
+  sel = sel === i ? -1 : i;
+  document.querySelectorAll('.c.sel').forEach(el => el.classList.remove('sel'));
+  if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
+});
+$('board').addEventListener('pointercancel', () => { down = null; });
+$('board').tabIndex = 0;
+$('board').addEventListener('keydown', e => {
+  if (!state || busy) return;
+  const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const w = state.w;
+  if (dirs[e.key]) {
+    e.preventDefault();
+    const x = cursor % w + dirs[e.key][0], y = Math.floor(cursor / w) + dirs[e.key][1];
+    if (x < 0 || y < 0 || x >= w || y >= state.h) return;
+    const next = y * w + x;
+    if (sel >= 0) { const a = sel; cursor = next; play(a, next); return; }
+    cursor = next;
+    document.querySelectorAll('.c.cur').forEach(el => el.classList.remove('cur'));
+    const el = document.querySelector(`.c[data-i="${cursor}"]`);
+    if (el) el.classList.add('cur');
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    sel = sel === cursor ? -1 : cursor;
+    document.querySelectorAll('.c.sel').forEach(el => el.classList.remove('sel'));
+    if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
+  }
+});
+
+// ---------------------------------------------------------------- intro
+$('consent').onchange = () => { $('start').disabled = !$('consent').checked; };
+$('start').onclick = () => {
+  if (!$('consent').checked) return;
+  db.player = { id: 'p-' + randHex(4), consentAt: new Date().toISOString(),
+    plan: shuffled(POOL).slice(0, N_LEVELS), idx: 0, attempt: 0, passed: {}, open: null, done: false };
+  save();
+  startPractice();
+};
+$('resume').onclick = () => continueTest();
+
+// ----------------------------------------------------------------- done
+const jsonl = () => db.records.map(r => JSON.stringify(r)).join('\n') + (db.records.length ? '\n' : '');
+function renderDone() {
+  const p = db.player;
+  if (p) {
+    const mine = db.records.filter(r => r.player === p.id && r.result !== 'quit');
+    const passed = Object.keys(p.passed).length, played = new Set(mine.map(r => r.level)).size;
+    $('done-summary').textContent = t('doneSummary')(passed, Math.max(played, passed), mine.length);
+  }
+  $('data').value = jsonl();
+  $('download').disabled = $('copy').disabled = !db.records.length;
+  $('device-count').textContent = t('deviceCount')(db.records.length);
+}
+// One JSON record per line; .txt so that phones and messaging apps open it as text.
+const fileName = () => `kahin-${db.player ? db.player.id : 'kayitlar'}-${new Date().toISOString().slice(0, 10)}.txt`;
+// Inside the Claude artifact viewer, files are saved through its downloads capability;
+// on any other host (GitHub Pages, itch.io, a local file) a plain download link works.
+let saver = null;
+try {
+  if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { saver = d; }, () => {});
+} catch (e) {}
+function showText(key) {
+  const msg = $('copy-msg');
+  $('data').closest('details').open = true;
+  $('data').select();
+  msg.textContent = t(key); msg.className = 'msg err';
+}
+$('download').onclick = async () => {
+  const text = jsonl(), msg = $('copy-msg');
+  if (!db.records.length) return;
+  if (saver) {
+    try {
+      await saver.save({ filename: fileName(), data: text });
+      msg.textContent = t('saved'); msg.className = 'msg ok';
+    } catch (e) {
+      if (!(e && e.code === 'declined')) showText('noDownload');
+    }
+    return;
+  }
+  if (window.claude) { showText('noDownload'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = fileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('copy').onclick = async () => {
+  const msg = $('copy-msg');
+  try {
+    await navigator.clipboard.writeText(jsonl());
+    msg.textContent = t('copied'); msg.className = 'msg ok';
+  } catch (e) {
+    $('data').closest('details').open = true;
+    $('data').select();
+    msg.textContent = t('copyFail'); msg.className = 'msg err';
+  }
+};
+$('new-player').onclick = () => {
+  db.player = null;
+  save();
+  $('consent').checked = false;
+  $('start').disabled = true;
+  renderIntro();
+  show('intro');
+};
+let clearArmed = 0;
+$('clear').onclick = () => {
+  const msg = $('clear-msg');
+  if (Date.now() - clearArmed > 5000) { clearArmed = Date.now(); msg.textContent = t('clearSure'); msg.className = 'msg err'; return; }
+  db.records = [];
+  save();
+  renderDone();
+  msg.textContent = t('cleared'); msg.className = 'msg ok';
+};
+
+// --------------------------------------------------------------- language
+function renderIntro() {
+  $('info').innerHTML = t('info')().map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  const resumable = db.player && !db.player.done;
+  $('consent-box').hidden = !!resumable;
+  $('resume-box').hidden = !resumable;
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  document.querySelectorAll('[data-t]').forEach(el => { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
+  $('lang-tr').setAttribute('aria-pressed', lang === 'tr');
+  $('lang-en').setAttribute('aria-pressed', lang === 'en');
+  $('board').setAttribute('aria-label', lang === 'tr' ? 'Tahta: ok tuşlarıyla gez, Enter ile seç, sonra bir ok tuşuyla yer değiştir' : 'Board: arrow keys move, Enter selects, then an arrow key swaps');
+  renderIntro();
+  if (state) { renderTags(); if (banner && $('banner').classList.contains('show')) drawBanner(); }
+  if (!$('s-done').hidden) renderDone();
+}
+$('lang-tr').onclick = () => { lang = 'tr'; applyLang(); };
+$('lang-en').onclick = () => { lang = 'en'; applyLang(); };
+
+applyLang();
+if (db.player && db.player.done) { renderDone(); show('done'); }
+else show('intro');
+if (params.has('test')) window.__pt = { K, LEVELS, get state() { return state; }, get db() { return db; }, get busy() { return busy; } };
+}
+</script>
+</body>
+</html>

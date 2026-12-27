@@ -1,0 +1,23 @@
+{
+  "id": "L03",
+  "name": "Thin ice",
+  "width": 8,
+  "height": 8,
+  "colors": 5,
+  "moves": 12,
+  "grid": [
+    "........",
+    ".IIIIII.",
+    ".IIIIII.",
+    ".IIIIII.",
+    ".IIIIII.",
+    "........",
+    "........",
+    "........"
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ]
+}

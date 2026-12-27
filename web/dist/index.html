@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kâhin Lab</title>
+<meta name="claude:search" content="Kâhin Lab is a match-3 puzzle prototype and level-design tool in the browser. You can play thirty sample levels, paint your own level with ice, boxes and stones, and let random, greedy and Monte Carlo tree search agents playtest it to estimate how hard it is and which move limit to set. It looks like a gem tray on a clean white page with a tabbed side panel. Similar to Candy Crush or Royal Match style puzzle games and their level editors.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a playful puzzle game held by a careful lab instrument
+   IDEA: a jeweller's tray where gems are appraised: the agents appraise each level
+   PICTURE: the live board in its aubergine tray, six gem shapes, crates, stones and ice
+   COLOUR and TYPE: white page, aubergine tray, coral accent; Fredoka for titles, Inter for text
+   LAYOUT: board on the left (top on phones), a tabbed panel for Play, Edit and Playtest */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--ok:light-dark(#1d7f4e,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.small{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:22px max(4vw,16px) 12px;max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(32px,5vw,46px)}
+header p{margin:4px 0 0;color:var(--muted);max-width:62ch}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.lang button{border:0;background:none;padding:8px 14px;min-height:40px;font-weight:600;color:var(--muted)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <div>
+    <h1>Kâhin Lab</h1>
+    <p data-t="lede">Play a match-3 level, paint your own, and let AI agents playtest it to estimate how hard it is.</p>
+  </div>
+  <div class="lang" role="group" aria-label="Language">
+    <button id="lang-en" aria-pressed="true">EN</button><button id="lang-tr" aria-pressed="false">TR</button>
+  </div>
+</header>
+
+<style>
+.levels{display:flex;gap:8px;overflow-x:auto;padding:4px max(4vw,16px) 12px;max-width:1240px;margin:0 auto;scroll-snap-type:x proximity;scroll-padding-inline:max(4vw,16px)}
+.levels button{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-height:44px;text-align:left;line-height:1.2}
+.levels button b{display:block;font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:15px}
+.levels button span{font-size:13px;color:var(--muted);white-space:nowrap}
+.levels button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+</style>
+<nav class="levels" id="levels" aria-label="Levels"></nav>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:4px max(4vw,16px) 40px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative}
+.tray{background:var(--tray);border-radius:22px;padding:clamp(8px,1.6vw,16px);box-shadow:0 18px 40px -18px rgba(44,32,55,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:#f3edf7;padding:2px 4px 12px}
+.moves{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:74px;height:64px;border-radius:16px;background:rgba(255,255,255,.08)}
+.moves b{font:600 30px/1 Fredoka,Inter,sans-serif}
+.moves span{font-size:12px;opacity:.75}
+.goals{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.goal{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px 6px 6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.goal svg{width:28px;height:28px}
+.goal.done{background:rgba(95,211,154,.22)}
+.board{display:grid;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto;width:100%}
+.c{position:relative;aspect-ratio:1;border-radius:8px;background:var(--cell)}
+.c.void{background:transparent}
+.c>svg{position:absolute;inset:6%;width:88%;height:88%;overflow:visible}
+.c .ice{position:absolute;inset:0;border-radius:8px;pointer-events:none}
+.c.sel>svg{filter:drop-shadow(0 0 6px #fff);transform:scale(1.08)}
+.c.hint{box-shadow:inset 0 0 0 3px #fff}
+.board:focus-visible .c.cur{box-shadow:inset 0 0 0 3px #ffd166}
+.board:focus-visible{outline:3px solid var(--accent);outline-offset:6px;border-radius:12px}
+.c.pop>svg{animation:pop .18s ease-in forwards}
+.c.pop.ob>svg{animation:shake .18s ease-in-out}
+.c.drop>svg{animation:drop .2s ease-out}
+.c.swapr>svg{transform:translateX(105%)}.c.swapl>svg{transform:translateX(-105%)}
+.c.swapd>svg{transform:translateY(105%)}.c.swapu>svg{transform:translateY(-105%)}
+.c>svg{transition:transform .14s ease}
+@keyframes pop{to{transform:scale(.2);opacity:0}}
+@keyframes shake{25%{transform:translateX(-6%)}75%{transform:translateX(6%)}}
+@keyframes drop{from{transform:translateY(-45%);opacity:0}}
+.board.edit .c{cursor:crosshair}
+.board.edit .c.void{background:repeating-linear-gradient(45deg,rgba(255,255,255,.05) 0 6px,transparent 6px 12px);outline:1px dashed rgba(255,255,255,.18)}
+.banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:22px;background:rgba(28,20,36,.72);backdrop-filter:blur(2px)}
+.banner.show{display:flex}
+.banner div{background:var(--bg);color:var(--ink);border-radius:18px;padding:22px 24px;max-width:340px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.banner h2{font-size:32px;margin-bottom:6px}
+.banner p{margin:0 0 14px;color:var(--muted)}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:600;background:var(--accent);color:#fff}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend svg{width:22px;height:22px}
+</style>
+<main>
+  <section class="stage" aria-label="Board">
+    <div class="tray">
+      <div class="hud">
+        <div class="moves"><b id="moves">0</b><span data-t="movesLeft">moves</span></div>
+        <div class="goals" id="goals"></div>
+      </div>
+      <div class="board" id="board"></div>
+    </div>
+    <div class="banner" id="banner"><div><h2 id="b-title"></h2><p id="b-text"></p><div class="row" style="justify-content:center"><button class="btn" id="b-again"></button><button class="btn alt" id="b-next"></button></div></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <style>
+  .panel{border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden}
+  .tabs{display:flex;border-bottom:1px solid var(--line)}
+  .tabs button{flex:1;border:0;background:none;padding:12px 8px;min-height:48px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
+  .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+  .pane{padding:18px clamp(14px,2vw,22px) 22px;display:none}
+  .pane.on{display:block}
+  .pane h3{font-size:20px;margin:0 0 8px}
+  .pane p{margin:0 0 12px}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .field:last-child{border-bottom:0}
+  .stepper{display:flex;align-items:center;gap:4px}
+  .stepper button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+  .stepper output{min-width:34px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+  .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+  .tools button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:6px 10px;min-height:44px;font-size:14px;text-align:left}
+  .tools button svg{width:26px;height:26px;flex:none;background:var(--cell);border-radius:6px}
+  .tools button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .glist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+  .gitem{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+  .gitem svg{width:26px;height:26px;background:var(--tray);border-radius:6px}
+  .gitem .x{margin-left:auto;border:0;background:none;width:40px;height:40px;font-size:20px;color:var(--muted)}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap}
+  .swatches button{width:44px;height:44px;border-radius:10px;border:2px solid transparent;background:var(--tray);padding:6px}
+  .swatches button[aria-pressed=true]{border-color:var(--accent)}
+  textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+  .msg{font-size:14px;margin:8px 0 0;min-height:1.5em}
+  .msg.err{color:var(--accent2)}
+  .msg.ok{color:var(--ok)}
+  .check{display:flex;align-items:center;gap:10px;min-height:44px}
+  .check input{width:20px;height:20px;accent-color:var(--accent)}
+  select{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;min-height:44px}
+  .progress{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 4px}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .verdict{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:14px 0 6px}
+  .verdict b{font:600 clamp(28px,4vw,40px)/1 Fredoka,Inter,sans-serif}
+  .bars{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+  .bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px}
+  .bar .track{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+  .bar .track i{display:block;height:100%;border-radius:7px}
+  .bar output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .hist{position:relative;height:150px;margin:6px 0 4px}
+  .hist svg{position:absolute;inset:0;width:100%;height:100%}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  </style>
+  <section class="panel" aria-label="Tools">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-play" aria-selected="true" data-t="tabPlay">Play</button>
+      <button role="tab" id="tab-edit" aria-selected="false" data-t="tabEdit">Edit</button>
+      <button role="tab" id="tab-test" aria-selected="false" data-t="tabTest">Playtest</button>
+    </div>
+
+    <div class="pane on" id="pane-play">
+      <h3 id="lv-name"></h3>
+      <p class="small" id="lv-desc"></p>
+      <p data-t="playHelp">Swap two neighbouring gems to line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Swap a special to fire it; swap two specials to combine them.</p>
+      <div class="row">
+        <button class="btn" id="hint" data-t="hint">Hint</button>
+        <button class="btn alt" id="restart" data-t="restart">Restart</button>
+        <button class="btn alt" id="newboard" data-t="newBoard">New board</button>
+      </div>
+      <p class="msg" id="play-msg"></p>
+      <p class="small"><span data-t="seed">Seed</span> <span id="seed"></span></p>
+    </div>
+
+    <div class="pane" id="pane-edit">
+      <h3 data-t="editTitle">Your level</h3>
+      <p class="small" data-t="editHelp">Pick a tool and paint on the board. Your level is saved in this browser.</p>
+      <div class="tools" id="tools"></div>
+      <div class="field"><span data-t="width">Width</span><div class="stepper" data-k="width"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div></div>
+      <div class="field"><span data-t="height">Height</span><div class="stepper" data-k="height"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div></div>
+      <div class="field"><span data-t="colors">Gem colors</span><div class="stepper" data-k="colors"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div></div>
+      <div class="field"><span data-t="moveLimit">Move limit</span><div class="stepper" data-k="moves"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div></div>
+      <h3 style="margin-top:14px" data-t="goalsTitle">Goals</h3>
+      <div class="glist" id="glist"></div>
+      <div class="row">
+        <div class="swatches" id="swatches"></div>
+        <div class="stepper" data-k="gcount"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div>
+        <button class="btn alt" id="addgoal" data-t="addGoal">Add color goal</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="check"><input type="checkbox" id="g-box"><span data-t="goalBox">Break all crates</span></label>
+        <label class="check"><input type="checkbox" id="g-stone"><span data-t="goalStone">Break all stones</span></label>
+        <label class="check"><input type="checkbox" id="g-ice"><span data-t="goalIce">Clear all ice</span></label>
+      </div>
+      <p class="msg" id="edit-msg"></p>
+      <div class="row" style="margin:6px 0 14px">
+        <button class="btn" id="playmine" data-t="playMine">Play it</button>
+        <button class="btn alt" id="testmine" data-t="testMine">Playtest it</button>
+        <button class="btn alt" id="clearmine" data-t="clearMine">Start over</button>
+      </div>
+      <h3 data-t="jsonTitle">Level file</h3>
+      <p class="small" data-t="jsonHelp">The same JSON the C# core, the runner and Unity read. Paste a level here to load it.</p>
+      <textarea id="json" spellcheck="false" aria-label="Level JSON"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn alt" id="copy" data-t="copy">Copy</button>
+        <button class="btn alt" id="load" data-t="load">Load pasted level</button>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-test">
+      <h3 data-t="testTitle">Let the agents play</h3>
+      <p class="small" data-t="testHelp">Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans with 50 simulations per move.</p>
+      <label class="check"><input type="checkbox" id="a-random" checked><span>Random</span></label>
+      <label class="check"><input type="checkbox" id="a-greedy" checked><span>Greedy</span></label>
+      <label class="check"><input type="checkbox" id="a-mcts"><span data-t="mctsLabel">MCTS-50 (slower)</span></label>
+      <div class="row" style="margin-top:6px">
+        <select id="runs" aria-label="Runs"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select>
+        <span class="small" data-t="runsLabel">games per agent</span>
+        <button class="btn" id="run" data-t="run">Run playtest</button>
+        <button class="btn alt" id="stop" data-t="stop" disabled>Stop</button>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+      <p class="small" id="prog-text"></p>
+      <div id="results"></div>
+    </div>
+  </section>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 36px;max-width:1240px;margin:0 auto;color:var(--muted);font-size:14px}
+footer p{margin:0 0 6px;max-width:80ch}
+</style>
+<footer>
+  <p data-t="foot1">Kâhin is a side project: a match-3 game whose levels are playtested by agents to predict how hard they are for players. These rules are the same ones the C# core and the Python reference use; the same seeds give the same games in all three.</p>
+  <p data-t="foot2">Agent results describe agents, not people. Turning them into player pass rates needs playtest data, which is the project's next step.</p>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="g0" viewBox="0 0 100 100"><circle cx="50" cy="53" r="40" fill="rgba(0,0,0,.25)"/><circle cx="50" cy="50" r="40" fill="currentColor"/><ellipse cx="38" cy="34" rx="15" ry="10" fill="#fff" opacity=".45"/></symbol>
+    <symbol id="g1" viewBox="0 0 100 100"><rect x="12" y="15" width="76" height="76" rx="18" fill="rgba(0,0,0,.25)"/><rect x="12" y="12" width="76" height="76" rx="18" fill="currentColor"/><rect x="22" y="20" width="34" height="12" rx="6" fill="#fff" opacity=".45"/></symbol>
+    <symbol id="g2" viewBox="0 0 100 100"><path d="M50 9 91 53 50 97 9 53Z" fill="rgba(0,0,0,.25)"/><path d="M50 6 91 50 50 94 9 50Z" fill="currentColor"/><path d="M50 14 30 36 50 30Z" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="g3" viewBox="0 0 100 100"><path d="M50 13 92 89H8Z" fill="rgba(0,0,0,.25)" stroke="rgba(0,0,0,.25)" stroke-width="8" stroke-linejoin="round"/><path d="M50 10 92 86H8Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M50 26 36 52 50 46Z" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="g4" viewBox="0 0 100 100"><path d="M50 10 87 31V73L50 94 13 73V31Z" fill="rgba(0,0,0,.25)"/><path d="M50 7 87 28V70L50 91 13 70V28Z" fill="currentColor"/><path d="M50 15 22 31 30 36 50 25Z" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="g5" viewBox="0 0 100 100"><path d="M50 9 61 39 93 42 68 62 76 94 50 76 24 94 32 62 7 42 39 39Z" fill="rgba(0,0,0,.25)"/><path d="M50 6 61 36 93 39 68 59 76 91 50 73 24 91 32 59 7 39 39 36Z" fill="currentColor"/><path d="M50 16 44 34 52 32Z" fill="#fff" opacity=".55"/></symbol>
+    <symbol id="sh" viewBox="0 0 100 100"><rect x="14" y="38" width="72" height="9" rx="4.5" fill="#fff"/><rect x="14" y="54" width="72" height="9" rx="4.5" fill="#fff"/></symbol>
+    <symbol id="sv" viewBox="0 0 100 100"><rect x="38" y="14" width="9" height="72" rx="4.5" fill="#fff"/><rect x="54" y="14" width="9" height="72" rx="4.5" fill="#fff"/></symbol>
+    <symbol id="sb" viewBox="0 0 100 100"><circle cx="50" cy="52" r="18" fill="#2a2030"/><path d="M58 36 66 24" stroke="#2a2030" stroke-width="6" stroke-linecap="round"/><circle cx="69" cy="20" r="6" fill="#ffd166"/></symbol>
+    <symbol id="cb" viewBox="0 0 100 100"><circle cx="50" cy="53" r="42" fill="rgba(0,0,0,.3)"/><g transform="translate(50 50)"><path d="M0 0 0-42A42 42 0 0 1 36.4-21Z" fill="#ef4444"/><path d="M0 0 36.4-21A42 42 0 0 1 36.4 21Z" fill="#f59e0b"/><path d="M0 0 36.4 21A42 42 0 0 1 0 42Z" fill="#facc15"/><path d="M0 0 0 42A42 42 0 0 1-36.4 21Z" fill="#22c55e"/><path d="M0 0-36.4 21A42 42 0 0 1-36.4-21Z" fill="#3b82f6"/><path d="M0 0-36.4-21A42 42 0 0 1 0-42Z" fill="#a855f7"/></g><circle cx="50" cy="50" r="15" fill="#fff"/><circle cx="45" cy="45" r="5" fill="#2a2030" opacity=".25"/></symbol>
+    <symbol id="box" viewBox="0 0 100 100"><rect x="6" y="9" width="88" height="88" rx="10" fill="#5a3a1c"/><rect x="6" y="6" width="88" height="88" rx="10" fill="#b8763a"/><path d="M14 30H86M14 52H86M14 74H86" stroke="#8c5427" stroke-width="5"/><path d="M14 14 86 86" stroke="#d99a5b" stroke-width="7" stroke-linecap="round"/></symbol>
+    <symbol id="st2" viewBox="0 0 100 100"><path d="M22 14 74 10 92 44 80 88 30 92 8 56Z" fill="#3c3d46"/><path d="M22 10 74 6 92 40 80 84 30 88 8 52Z" fill="#8d909c"/><path d="M28 20 60 16 70 30" stroke="#b9bcc6" stroke-width="6" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="st1" viewBox="0 0 100 100"><path d="M22 14 74 10 92 44 80 88 30 92 8 56Z" fill="#3c3d46"/><path d="M22 10 74 6 92 40 80 84 30 88 8 52Z" fill="#a9acb6"/><path d="M50 8 44 34 58 48 46 86" stroke="#4a4c56" stroke-width="5" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="ph" viewBox="0 0 100 100"><circle cx="50" cy="50" r="12" fill="rgba(255,255,255,.22)"/></symbol>
+  </defs>
+</svg>
+
+<script id="kahin-core">
+/* Kâhin rules, JavaScript port of python/kahin/core.py (docs/RULES.md).
+   Verified against the golden files by web/test-golden.js. Works in browsers, workers and Node. */
+(function (root) {
+  'use strict';
+
+  const MASK = (1n << 64n) - 1n;
+
+  class Rng {
+    constructor(seed) { this.state = BigInt.asUintN(64, BigInt(seed)); }
+    nextU64() {
+      this.state = (this.state + 0x9E3779B97F4A7C15n) & MASK;
+      let z = this.state;
+      z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+      z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & MASK;
+      return z ^ (z >> 31n);
+    }
+    nextInt(n) {
+      if (n <= 0) throw new Error('n must be positive');
+      return Number((this.nextU64() >> 32n) % BigInt(n));
+    }
+    clone() { const r = new Rng(0); r.state = this.state; return r; }
+  }
+
+  function fnv1a64(text) {
+    let h = 0xCBF29CE484222325n;
+    for (const b of new TextEncoder().encode(text)) {
+      h ^= BigInt(b);
+      h = (h * 0x100000001B3n) & MASK;
+    }
+    return h;
+  }
+
+  function derive(base, k) {
+    return new Rng((BigInt(base) ^ ((BigInt(k) * 0xD1B54A32D192ED03n) & MASK)) & MASK).nextU64();
+  }
+
+  // cell kinds, specials, status
+  const VOID = 0, EMPTY = 1, TILE = 2, BOX = 3, STONE = 4;
+  const NONE = 0, ROCKET_H = 1, ROCKET_V = 2, BOMB = 3, COLOR_BOMB = 4;
+  const PLAYING = 0, WON = 1, LOST = 2, STUCK = 3;
+  const STATUS_NAMES = ['playing', 'won', 'lost', 'stuck'];
+  const SPECIAL_CHARS = '-hvb';
+  const isRocket = s => s === ROCKET_H || s === ROCKET_V;
+
+  function validateLevel(d) {
+    const id = d.id || '?';
+    if (!(d.width >= 3 && d.width <= 10 && d.height >= 3 && d.height <= 10)) throw new Error(id + ': board size must be 3..10');
+    if (!(d.colors >= 3 && d.colors <= 6)) throw new Error(id + ': colors must be 3..6');
+    if (!(d.moves >= 1)) throw new Error(id + ': moves must be >= 1');
+    if (!Array.isArray(d.grid) || d.grid.length !== d.height || d.grid.some(r => r.length !== d.width)) throw new Error(id + ': grid does not match width/height');
+    for (const row of d.grid) for (const ch of row) if ('.#BSID'.indexOf(ch) < 0) throw new Error(id + ': bad grid character ' + ch);
+    if (!d.goals || !d.goals.length) throw new Error(id + ': at least one goal is needed');
+    for (const g of d.goals) {
+      if (['color', 'box', 'stone', 'ice'].indexOf(g.type) < 0) throw new Error('unknown goal type ' + g.type);
+      if (g.type === 'color' && !(g.color >= 0 && g.color < d.colors && g.count > 0)) throw new Error(id + ': color goal needs a valid color and a count');
+    }
+  }
+
+  class GameState {
+    constructor(w, h, numColors, rng) {
+      this.w = w; this.h = h; this.n = w * h; this.numColors = numColors; this.rng = rng;
+      this.kind = new Int8Array(this.n);
+      this.color = new Int8Array(this.n).fill(-1);
+      this.special = new Int8Array(this.n);
+      this.hp = new Int8Array(this.n);
+      this.ice = new Int8Array(this.n);
+      this.goals = [];
+      this.movesTotal = 0; this.movesLeft = 0; this.movesUsed = 0; this.status = PLAYING;
+      this.cleared = [0, 0, 0, 0, 0, 0];
+      this.boxesDestroyed = 0; this.stonesDestroyed = 0; this.iceCleared = 0;
+      this.totalWaves = 0; this.totalTilesCleared = 0; this.totalSpecialsCreated = 0;
+      this.totalSpecialsTriggered = 0; this.shuffles = 0;
+      this.waveListener = null;
+    }
+
+    static fromLevel(level, seed) {
+      validateLevel(level);
+      const st = new GameState(level.width, level.height, level.colors, new Rng(seed));
+      st.movesTotal = st.movesLeft = level.moves;
+      const w = level.width;
+      for (let y = 0; y < level.height; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x, ch = level.grid[y][x];
+          if (ch === '#') st.kind[i] = VOID;
+          else if (ch === 'B') { st.kind[i] = BOX; st.hp[i] = 1; }
+          else if (ch === 'S') { st.kind[i] = STONE; st.hp[i] = 2; }
+          else { st.kind[i] = TILE; st.ice[i] = ch === '.' ? 0 : (ch === 'I' ? 1 : 2); }
+        }
+      }
+      const pos = [];
+      for (let i = 0; i < st.n; i++) if (st.kind[i] === TILE) pos.push(i);
+      st._fillNoMatch(pos);
+      st._resolveGoals(level.goals);
+      st._ensurePlayable();
+      return st;
+    }
+
+    static fromSnapshot(snapshot, numColors, seed, movesLeft, goals) {
+      const rows = snapshot.split('/').map(r => r.split(','));
+      const h = rows.length, w = rows[0].length;
+      const st = new GameState(w, h, numColors, new Rng(seed));
+      st.movesTotal = st.movesLeft = movesLeft;
+      rows.forEach((row, y) => {
+        if (row.length !== w) throw new Error('snapshot rows differ in length');
+        row.forEach((tok, x) => {
+          if (tok.length !== 3 || '012'.indexOf(tok[2]) < 0) throw new Error('bad snapshot cell ' + tok);
+          const i = y * w + x, c0 = tok[0], c1 = tok[1];
+          st.ice[i] = +tok[2];
+          if (c0 === '#') st.kind[i] = VOID;
+          else if (c0 === '.') st.kind[i] = EMPTY;
+          else if ((c0 === 'B' || c0 === 'S') && c1 >= '0' && c1 <= '9') { st.kind[i] = c0 === 'B' ? BOX : STONE; st.hp[i] = +c1; }
+          else if (c0 === '*') { st.kind[i] = TILE; st.special[i] = COLOR_BOMB; }
+          else if (c0 >= '0' && c0 <= '9' && SPECIAL_CHARS.indexOf(c1) >= 0) {
+            if (+c0 >= numColors) throw new Error('color out of range');
+            st.kind[i] = TILE; st.color[i] = +c0; st.special[i] = SPECIAL_CHARS.indexOf(c1);
+          } else throw new Error('bad snapshot cell ' + tok);
+        });
+      });
+      st._resolveGoals(goals);
+      return st;
+    }
+
+    _resolveGoals(specs) {
+      this.goals = specs.map(g => {
+        let target;
+        if (g.type === 'color') target = g.count;
+        else if (g.count) target = g.count;
+        else {
+          target = 0;
+          for (let i = 0; i < this.n; i++) {
+            if (g.type === 'box' && this.kind[i] === BOX) target++;
+            else if (g.type === 'stone' && this.kind[i] === STONE) target++;
+            else if (g.type === 'ice' && this.ice[i] > 0) target++;
+          }
+        }
+        if (!(target > 0)) throw new Error('goal ' + g.type + ' has nothing to collect');
+        return { type: g.type, color: g.color === undefined ? -1 : g.color, target };
+      });
+    }
+
+    clone() {
+      const st = Object.create(GameState.prototype);
+      Object.assign(st, this);
+      st.rng = this.rng.clone();
+      st.kind = this.kind.slice(); st.color = this.color.slice(); st.special = this.special.slice();
+      st.hp = this.hp.slice(); st.ice = this.ice.slice(); st.cleared = this.cleared.slice();
+      st.waveListener = null;
+      return st;
+    }
+
+    // ---------------------------------------------------------------- goals
+    progress(k) {
+      const g = this.goals[k];
+      if (g.type === 'color') return this.cleared[g.color];
+      if (g.type === 'box') return this.boxesDestroyed;
+      if (g.type === 'stone') return this.stonesDestroyed;
+      return this.iceCleared;
+    }
+    goalProgress() { return this.goals.map((_, k) => this.progress(k)); }
+    goalsDone() { return this.goals.every((g, k) => this.progress(k) >= g.target); }
+    progressFraction() {
+      let t = 0;
+      this.goals.forEach((g, k) => { t += Math.min(this.progress(k), g.target) / g.target; });
+      return t / this.goals.length;
+    }
+
+    // ---------------------------------------------------------------- moves
+    validMoves() {
+      const out = [], w = this.w, n = this.n;
+      for (let i = 0; i < n; i++) {
+        if (this.kind[i] !== TILE) continue;
+        if (i % w !== w - 1 && this._validPair(i, i + 1)) out.push([i, i + 1]);
+        if (i + w < n && this._validPair(i, i + w)) out.push([i, i + w]);
+      }
+      return out;
+    }
+    hasValidMove() {
+      const w = this.w, n = this.n;
+      for (let i = 0; i < n; i++) {
+        if (this.kind[i] !== TILE) continue;
+        if (i % w !== w - 1 && this._validPair(i, i + 1)) return true;
+        if (i + w < n && this._validPair(i, i + w)) return true;
+      }
+      return false;
+    }
+    isValidMove(a, b) {
+      if (a > b) [a, b] = [b, a];
+      if (a < 0 || b >= this.n) return false;
+      const adjacent = (b === a + 1 && a % this.w !== this.w - 1) || b === a + this.w;
+      return adjacent && this._validPair(a, b);
+    }
+    _validPair(a, b) {
+      if (this.kind[a] !== TILE || this.kind[b] !== TILE) return false;
+      if (this.special[a] !== NONE || this.special[b] !== NONE) return true;
+      const ca = this.color[a], cb = this.color[b];
+      if (ca === cb) return false;
+      this.color[a] = cb; this.color[b] = ca;
+      const ok = this._lineAt(a) || this._lineAt(b);
+      this.color[a] = ca; this.color[b] = cb;
+      return ok;
+    }
+    _lineAt(i) {
+      const color = this.color, c = color[i];
+      if (c < 0) return false;
+      const w = this.w, n = this.n, x = i % w;
+      let cnt = 1, j = i - 1, xx = x - 1;
+      while (xx >= 0 && color[j] === c) { cnt++; j--; xx--; }
+      j = i + 1; xx = x + 1;
+      while (xx < w && color[j] === c) { cnt++; j++; xx++; }
+      if (cnt >= 3) return true;
+      cnt = 1; j = i - w;
+      while (j >= 0 && color[j] === c) { cnt++; j -= w; }
+      j = i + w;
+      while (j < n && color[j] === c) { cnt++; j += w; }
+      return cnt >= 3;
+    }
+    hasAnyMatch() {
+      const color = this.color, w = this.w, n = this.n;
+      for (let i = 0; i < n; i++) {
+        const c = color[i];
+        if (c < 0) continue;
+        if (i % w <= w - 3 && color[i + 1] === c && color[i + 2] === c) return true;
+        if (i + 2 * w < n && color[i + w] === c && color[i + 2 * w] === c) return true;
+      }
+      return false;
+    }
+
+    applyMove(a, b) {
+      if (this.status !== PLAYING) throw new Error('the level is over');
+      if (a > b) [a, b] = [b, a];
+      if (!this.isValidMove(a, b)) throw new Error('invalid move (' + a + ', ' + b + ')');
+      const res = { waves: 0, tilesCleared: 0, obstacleHits: 0, specialsCreated: 0, specialsTriggered: 0 };
+      this.movesLeft--; this.movesUsed++;
+      if (this.special[a] !== NONE || this.special[b] !== NONE) {
+        this._activation(a, b, res);
+        this._cascade(null, res);
+      } else {
+        const t = this.color[a]; this.color[a] = this.color[b]; this.color[b] = t;
+        this._cascade([a, b], res);
+      }
+      this.totalWaves += res.waves; this.totalTilesCleared += res.tilesCleared;
+      this.totalSpecialsCreated += res.specialsCreated; this.totalSpecialsTriggered += res.specialsTriggered;
+      if (this.goalsDone()) this.status = WON;
+      else if (this.movesLeft <= 0) this.status = LOST;
+      else this._ensurePlayable();
+      return res;
+    }
+
+    // ----------------------------------------------------------- resolution
+    _cascade(swap, res) {
+      let first = true;
+      for (;;) {
+        const groups = this._findGroups();
+        if (!groups.length) return;
+        this._wave(groups, first ? swap : null, res);
+        first = false;
+        if (res.waves > 1000) throw new Error('cascade did not settle');
+      }
+    }
+
+    _findGroups() {
+      const w = this.w, h = this.h, color = this.color, runs = [];
+      for (let y = 0; y < h; y++) {
+        const base = y * w;
+        let x = 0;
+        while (x < w) {
+          const c = color[base + x];
+          if (c < 0) { x++; continue; }
+          let x2 = x + 1;
+          while (x2 < w && color[base + x2] === c) x2++;
+          if (x2 - x >= 3) { const cells = []; for (let k = x; k < x2; k++) cells.push(base + k); runs.push({ cells, horizontal: true }); }
+          x = x2;
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let y = 0;
+        while (y < h) {
+          const c = color[y * w + x];
+          if (c < 0) { y++; continue; }
+          let y2 = y + 1;
+          while (y2 < h && color[y2 * w + x] === c) y2++;
+          if (y2 - y >= 3) { const cells = []; for (let k = y; k < y2; k++) cells.push(k * w + x); runs.push({ cells, horizontal: false }); }
+          y = y2;
+        }
+      }
+      if (!runs.length) return [];
+      const parent = runs.map((_, i) => i);
+      const find = r => { while (parent[r] !== r) { parent[r] = parent[parent[r]]; r = parent[r]; } return r; };
+      const owner = new Int32Array(this.n).fill(-1);
+      runs.forEach((run, r) => {
+        for (const c of run.cells) {
+          const o = owner[c];
+          if (o < 0) owner[c] = r;
+          else { const ra = find(o), rb = find(r); if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb); }
+        }
+      });
+      const byRoot = new Map();
+      runs.forEach((_, r) => { const root = find(r); if (!byRoot.has(root)) byRoot.set(root, []); byRoot.get(root).push(r); });
+      const groups = [];
+      for (const ids of byRoot.values()) {
+        const set = new Set(), hset = new Set(), vset = new Set();
+        const g = { hasH: false, hasV: false, maxLen: 0, fourHorizontal: false };
+        for (const r of ids) {
+          const run = runs[r];
+          for (const c of run.cells) { set.add(c); (run.horizontal ? hset : vset).add(c); }
+          if (run.horizontal) g.hasH = true; else g.hasV = true;
+          if (run.cells.length > g.maxLen) g.maxLen = run.cells.length;
+          if (run.cells.length === 4) g.fourHorizontal = run.horizontal;
+        }
+        g.cells = [...set].sort((p, q) => p - q);
+        g.cellSet = set;
+        g.inter = [...hset].filter(c => vset.has(c)).sort((p, q) => p - q);
+        g.color = color[g.cells[0]];
+        groups.push(g);
+      }
+      groups.sort((p, q) => p.cells[0] - q.cells[0]);
+      return groups;
+    }
+
+    static _specialFor(g) {
+      if (g.maxLen >= 5) return COLOR_BOMB;
+      if (g.hasH && g.hasV) return BOMB;
+      if (g.maxLen === 4) return g.fourHorizontal ? ROCKET_V : ROCKET_H;
+      return NONE;
+    }
+
+    _anchor(g, special, swap) {
+      if (swap) for (const s of swap) if (g.cellSet.has(s)) return s;
+      if (special === BOMB) return g.inter[0];
+      const w = this.w;
+      let best = g.cells[0], by = Math.floor(best / w), bx = best % w;
+      for (const c of g.cells) {
+        const y = Math.floor(c / w), x = c % w;
+        if (y > by || (y === by && x < bx)) { best = c; by = y; bx = x; }
+      }
+      return best;
+    }
+
+    _hit(i, ctx) {
+      if (this.kind[i] === VOID || ctx.hitMark[i]) return;
+      ctx.hitMark[i] = 1; ctx.hitList.push(i);
+    }
+    _trigger(i, ctx) {
+      if (this.kind[i] === TILE && this.special[i] !== NONE && !ctx.triggered[i]) { ctx.triggered[i] = 1; ctx.queue.push(i); }
+    }
+    _ctx() {
+      return { hitMark: new Uint8Array(this.n), hitList: [], triggered: new Uint8Array(this.n), queue: [] };
+    }
+
+    _mostCommonColor() {
+      const counts = new Array(this.numColors).fill(0);
+      for (let i = 0; i < this.n; i++) { const c = this.color[i]; if (c >= 0) counts[c]++; }
+      let best = -1, bestN = 0;
+      for (let c = 0; c < this.numColors; c++) if (counts[c] > bestN) { best = c; bestN = counts[c]; }
+      return best;
+    }
+
+    _area(c) {
+      const s = this.special[c], w = this.w, h = this.h, n = this.n, y = Math.floor(c / w), x = c % w, out = [];
+      if (s === ROCKET_H) for (let k = y * w; k < y * w + w; k++) out.push(k);
+      else if (s === ROCKET_V) for (let k = x; k < n; k += w) out.push(k);
+      else if (s === BOMB) {
+        for (let yy = Math.max(0, y - 1); yy < Math.min(h, y + 2); yy++)
+          for (let xx = Math.max(0, x - 1); xx < Math.min(w, x + 2); xx++) out.push(yy * w + xx);
+      } else if (s === COLOR_BOMB) {
+        const col = this._mostCommonColor();
+        out.push(c);
+        if (col >= 0) for (let i = 0; i < n; i++) if (this.color[i] === col) out.push(i);
+      }
+      return out;
+    }
+
+    _comboArea(sa, sb, b) {
+      const w = this.w, h = this.h, n = this.n, y = Math.floor(b / w), x = b % w, out = [];
+      if (sa === BOMB && sb === BOMB) {
+        for (let yy = Math.max(0, y - 2); yy < Math.min(h, y + 3); yy++)
+          for (let xx = Math.max(0, x - 2); xx < Math.min(w, x + 3); xx++) out.push(yy * w + xx);
+        return out;
+      }
+      const both = isRocket(sa) && isRocket(sb);
+      const r0 = both ? y : Math.max(0, y - 1), r1 = both ? y : Math.min(h - 1, y + 1);
+      const c0 = both ? x : Math.max(0, x - 1), c1 = both ? x : Math.min(w - 1, x + 1);
+      for (let r = r0; r <= r1; r++) for (let k = r * w; k < r * w + w; k++) out.push(k);
+      for (let c = c0; c <= c1; c++) for (let k = c; k < n; k += w) out.push(k);
+      return out;
+    }
+
+    _runTriggers(ctx, res) {
+      let head = 0;
+      while (head < ctx.queue.length) {
+        const c = ctx.queue[head++];
+        res.specialsTriggered++;
+        for (const e of this._area(c)) { this._hit(e, ctx); this._trigger(e, ctx); }
+      }
+    }
+
+    _applyHits(cells, res) {
+      cells.sort((p, q) => p - q);
+      for (const i of cells) {
+        const k = this.kind[i];
+        if (k === BOX || k === STONE) {
+          res.obstacleHits++;
+          this.hp[i]--;
+          if (this.hp[i] <= 0) {
+            if (k === BOX) this.boxesDestroyed++; else this.stonesDestroyed++;
+            this.kind[i] = EMPTY; this.hp[i] = 0;
+          }
+        } else {
+          if (k === TILE) {
+            const col = this.color[i];
+            if (col >= 0) this.cleared[col]++;
+            this.kind[i] = EMPTY; this.color[i] = -1; this.special[i] = NONE;
+            res.tilesCleared++;
+          }
+          if (this.ice[i] > 0) { this.ice[i]--; if (this.ice[i] === 0) this.iceCleared++; }
+        }
+      }
+    }
+
+    _wave(groups, swap, res) {
+      const w = this.w, h = this.h;
+      const plans = groups.map(g => { const sp = GameState._specialFor(g); return [sp, sp !== NONE ? this._anchor(g, sp, swap) : -1]; });
+      const ctx = this._ctx();
+      for (const g of groups) for (const c of g.cells) { this._hit(c, ctx); this._trigger(c, ctx); }
+      this._runTriggers(ctx, res);
+      const adjMark = new Uint8Array(this.n), adj = [];
+      const addAdj = nb => {
+        const k = this.kind[nb];
+        if ((k === BOX || k === STONE) && !ctx.hitMark[nb] && !adjMark[nb]) { adjMark[nb] = 1; adj.push(nb); }
+      };
+      for (const g of groups) for (const c of g.cells) {
+        const y = Math.floor(c / w), x = c % w;
+        if (y > 0) addAdj(c - w);
+        if (x > 0) addAdj(c - 1);
+        if (x < w - 1) addAdj(c + 1);
+        if (y < h - 1) addAdj(c + w);
+      }
+      const hits = ctx.hitList.concat(adj);
+      this._applyHits(hits, res);
+      const created = [];
+      groups.forEach((g, gi) => {
+        const [sp, anchor] = plans[gi];
+        if (sp === NONE) return;
+        this.kind[anchor] = TILE;
+        this.color[anchor] = sp === COLOR_BOMB ? -1 : g.color;
+        this.special[anchor] = sp;
+        res.specialsCreated++;
+        created.push(anchor);
+      });
+      this._gravityRefill();
+      res.waves++;
+      this._report(res, hits, created);
+    }
+
+    _activation(a, b, res) {
+      const n = this.n, kind = this.kind, color = this.color, special = this.special, ctx = this._ctx();
+      const sa = special[a], sb = special[b];
+      if (sa !== NONE && sb !== NONE) {
+        if (sa === COLOR_BOMB && sb === COLOR_BOMB) {
+          ctx.triggered[a] = ctx.triggered[b] = 1;
+          res.specialsTriggered += 2;
+          for (let i = 0; i < n; i++) { this._hit(i, ctx); this._trigger(i, ctx); }
+        } else if (sa === COLOR_BOMB || sb === COLOR_BOMB) {
+          const cb = sa === COLOR_BOMB ? a : b, other = cb === a ? b : a;
+          const c = color[other], t = special[other];
+          ctx.triggered[cb] = 1; res.specialsTriggered++;
+          this._hit(cb, ctx);
+          ctx.triggered[other] = 1; ctx.queue.push(other);
+          for (let i = 0; i < n; i++) {
+            if (i === a || i === b) continue;
+            if (kind[i] === TILE && color[i] === c) {
+              if (special[i] === NONE) special[i] = t;
+              if (!ctx.triggered[i]) { ctx.triggered[i] = 1; ctx.queue.push(i); }
+            }
+          }
+        } else {
+          ctx.triggered[a] = ctx.triggered[b] = 1;
+          res.specialsTriggered += 2;
+          this._hit(a, ctx); this._hit(b, ctx);
+          for (const e of this._comboArea(sa, sb, b)) { this._hit(e, ctx); this._trigger(e, ctx); }
+        }
+      } else {
+        const sCell = sa !== NONE ? a : b, other = sCell === a ? b : a;
+        let t = color[a]; color[a] = color[b]; color[b] = t;
+        t = special[a]; special[a] = special[b]; special[b] = t;
+        if (special[other] === COLOR_BOMB) {
+          const c = color[sCell];
+          ctx.triggered[other] = 1; res.specialsTriggered++;
+          this._hit(other, ctx);
+          for (let i = 0; i < n; i++) if (color[i] === c) { this._hit(i, ctx); this._trigger(i, ctx); }
+        } else {
+          ctx.triggered[other] = 1; ctx.queue.push(other);
+        }
+      }
+      this._runTriggers(ctx, res);
+      const hits = ctx.hitList.slice();
+      this._applyHits(hits, res);
+      this._gravityRefill();
+      res.waves++;
+      this._report(res, hits, []);
+    }
+
+    _report(res, hits, created) {
+      if (!this.waveListener) return;
+      this.waveListener({ index: res.waves - 1, hits: hits.slice().sort((p, q) => p - q), created, board: this.snapshot() });
+    }
+
+    _gravityRefill() {
+      const w = this.w, h = this.h;
+      for (let x = 0; x < w; x++) {
+        let seg = [], top = true;
+        for (let y = 0; y < h; y++) {
+          const i = y * w + x, k = this.kind[i];
+          if (k === BOX || k === STONE) { this._settle(seg, top); seg = []; top = false; }
+          else if (k !== VOID) seg.push(i);
+        }
+        this._settle(seg, top);
+      }
+    }
+
+    _settle(seg, refill) {
+      if (!seg.length) return;
+      const tiles = [];
+      for (const i of seg) if (this.kind[i] === TILE) tiles.push([this.color[i], this.special[i]]);
+      const empties = seg.length - tiles.length;
+      if (empties === 0) return;
+      seg.forEach((i, k) => {
+        if (k < empties) { this.kind[i] = EMPTY; this.color[i] = -1; this.special[i] = NONE; }
+        else { this.kind[i] = TILE; [this.color[i], this.special[i]] = tiles[k - empties]; }
+      });
+      if (refill) {
+        for (let k = empties - 1; k >= 0; k--) {
+          const i = seg[k];
+          this.kind[i] = TILE; this.color[i] = this.rng.nextInt(this.numColors); this.special[i] = NONE;
+        }
+      }
+    }
+
+    _fillNoMatch(positions) {
+      const color = this.color, w = this.w;
+      for (const i of positions) {
+        const x = i % w;
+        let c;
+        for (;;) {
+          c = this.rng.nextInt(this.numColors);
+          if (x >= 2 && color[i - 1] === c && color[i - 2] === c) continue;
+          if (i >= 2 * w && color[i - w] === c && color[i - 2 * w] === c) continue;
+          break;
+        }
+        color[i] = c;
+      }
+    }
+
+    _ensurePlayable() {
+      if (this.hasValidMove()) return;
+      this.shuffles++;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const pos = [];
+        for (let i = 0; i < this.n; i++) if (this.kind[i] === TILE && this.special[i] === NONE) pos.push(i);
+        for (const p of pos) this.color[p] = -1;
+        this._fillNoMatch(pos);
+        if (!this.hasAnyMatch() && this.hasValidMove()) return;
+      }
+      this.status = STUCK;
+    }
+
+    snapshot() {
+      const rows = [];
+      for (let y = 0; y < this.h; y++) {
+        const cells = [];
+        for (let x = 0; x < this.w; x++) {
+          const i = y * this.w + x, k = this.kind[i];
+          let s;
+          if (k === VOID) s = '##';
+          else if (k === EMPTY) s = '..';
+          else if (k === BOX) s = 'B' + this.hp[i];
+          else if (k === STONE) s = 'S' + this.hp[i];
+          else if (this.special[i] === COLOR_BOMB) s = '**';
+          else s = this.color[i] + SPECIAL_CHARS[this.special[i]];
+          cells.push(s + this.ice[i]);
+        }
+        rows.push(cells.join(','));
+      }
+      return rows.join('/');
+    }
+
+    counters() {
+      return [this.movesLeft, this.movesUsed, this.status, this.boxesDestroyed, this.stonesDestroyed, this.iceCleared,
+        this.totalWaves, this.totalTilesCleared, this.totalSpecialsCreated, this.totalSpecialsTriggered, this.shuffles]
+        .concat(this.cleared);
+    }
+  }
+
+  // --------------------------------------------------------------- agents
+  class RandomAgent {
+    constructor(seed) { this.name = 'random'; this.rng = new Rng(seed); }
+    choose(st) { const m = st.validMoves(); return m[this.rng.nextInt(m.length)]; }
+  }
+
+  function greedyScore(goals, before, sim, res) {
+    let score = 0;
+    goals.forEach((g, k) => {
+      const p0 = Math.min(before[k], g.target), p1 = Math.min(sim.progress(k), g.target);
+      score += Math.floor((p1 - p0) * 10000 / g.target);
+    });
+    if (sim.status === WON) score += 1000000;
+    return score + res.specialsCreated * 50 + res.tilesCleared;
+  }
+
+  class GreedyAgent {
+    constructor(seed) { this.name = 'greedy'; this.rng = new Rng(seed); }
+    choose(st) {
+      const moves = st.validMoves(), det = this.rng.nextU64(), before = st.goalProgress();
+      let best = -Infinity, bestMoves = [];
+      for (const m of moves) {
+        const sim = st.clone();
+        sim.rng = new Rng(det);
+        const res = sim.applyMove(m[0], m[1]);
+        const s = greedyScore(st.goals, before, sim, res);
+        if (s > best) { best = s; bestMoves = [m]; } else if (s === best) bestMoves.push(m);
+      }
+      return bestMoves[this.rng.nextInt(bestMoves.length)];
+    }
+  }
+
+  class MctsAgent {
+    constructor(seed, iterations = 200, rolloutDepth = 3, exploration = 0.7) {
+      this.name = 'mcts' + iterations; this.rng = new Rng(seed);
+      this.iterations = iterations; this.rolloutDepth = rolloutDepth; this.c = exploration;
+    }
+    choose(st) {
+      const rootMoves = st.validMoves();
+      if (rootMoves.length === 1) return rootMoves[0];
+      const key = m => m[0] * 4099 + m[1];
+      const root = { move: null, parent: null, children: new Map(), visits: 0, total: 0 };
+      for (let it = 0; it < this.iterations; it++) {
+        const sim = st.clone();
+        sim.rng = new Rng(this.rng.nextU64());
+        let node = root;
+        while (sim.status === PLAYING) {
+          const avail = node === root ? rootMoves : sim.validMoves();
+          const untried = avail.filter(m => !node.children.has(key(m)));
+          if (untried.length) {
+            const m = untried[this.rng.nextInt(untried.length)];
+            const child = { move: m, parent: node, children: new Map(), visits: 0, total: 0 };
+            node.children.set(key(m), child);
+            sim.applyMove(m[0], m[1]);
+            node = child;
+            break;
+          }
+          const logN = Math.log(node.visits);
+          let bestV = -1, bestC = null;
+          for (const m of avail) {
+            const ch = node.children.get(key(m));
+            const v = ch.total / ch.visits + this.c * Math.sqrt(logN / ch.visits);
+            if (v > bestV) { bestV = v; bestC = ch; }
+          }
+          sim.applyMove(bestC.move[0], bestC.move[1]);
+          node = bestC;
+        }
+        for (let d = 0; sim.status === PLAYING && d < this.rolloutDepth; d++) {
+          const ms = sim.validMoves();
+          const m = ms[this.rng.nextInt(ms.length)];
+          sim.applyMove(m[0], m[1]);
+        }
+        const r = sim.status === WON ? 0.6 + 0.4 * sim.movesLeft / st.movesTotal : 0.6 * sim.progressFraction();
+        for (let x = node; x; x = x.parent) { x.visits++; x.total += r; }
+      }
+      let best = null;
+      for (const m of rootMoves) {
+        const ch = root.children.get(key(m));
+        if (!ch) continue;
+        if (!best || ch.visits > best.visits || (ch.visits === best.visits && ch.total > best.total)) best = ch;
+      }
+      return best.move;
+    }
+  }
+
+  function makeAgent(spec, seed) {
+    if (spec === 'random') return new RandomAgent(seed);
+    if (spec === 'greedy') return new GreedyAgent(seed);
+    if (spec.startsWith('mcts')) {
+      let body = spec.slice(4), depth = 3;
+      const d = body.indexOf('d');
+      if (d >= 0) { depth = +body.slice(d + 1); body = body.slice(0, d); }
+      return new MctsAgent(seed, +body, depth);
+    }
+    throw new Error('unknown agent ' + spec);
+  }
+
+  const gameSeed = (levelId, run) => derive(fnv1a64(levelId), run);
+  const agentSeed = (levelId, spec, run) => derive(fnv1a64(levelId + '/' + spec), run);
+
+  const api = {
+    Rng, fnv1a64, derive, GameState, validateLevel, RandomAgent, GreedyAgent, MctsAgent, makeAgent,
+    gameSeed, agentSeed, STATUS_NAMES,
+    VOID, EMPTY, TILE, BOX, STONE, NONE, ROCKET_H, ROCKET_V, BOMB, COLOR_BOMB, PLAYING, WON, LOST, STUCK
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Kahin = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+{
+const K = self.Kahin;
+const LEVELS = [{"id":"L01","name":"First steps","width":8,"height":8,"colors":5,"moves":15,"grid":["........","........","........","........","........","........","........","........"],"goals":[{"type":"color","color":0,"count":30}]},{"id":"L02","name":"Two colors","width":8,"height":8,"colors":5,"moves":18,"grid":["........","........","........","........","........","........","........","........"],"goals":[{"type":"color","color":1,"count":40},{"type":"color","color":3,"count":40}]},{"id":"L03","name":"Thin ice","width":8,"height":8,"colors":5,"moves":12,"grid":["........",".IIIIII.",".IIIIII.",".IIIIII.",".IIIIII.","........","........","........"],"goals":[{"type":"ice"}]},{"id":"L04","name":"Crates","width":8,"height":8,"colors":5,"moves":14,"grid":["........","........","........","........","........","BBBBBBBB","BBBBBBBB","........"],"goals":[{"type":"box"}]},{"id":"L05","name":"Octagon","width":9,"height":9,"colors":5,"moves":18,"grid":["##.....##","#.......#",".........",".........",".........",".........",".........","#.......#","##.....##"],"goals":[{"type":"color","color":2,"count":45},{"type":"color","color":4,"count":45}]},{"id":"L06","name":"Stone ring","width":8,"height":8,"colors":5,"moves":16,"grid":["........","........","..SSSS..","..S..S..","..S..S..","..SSSS..","........","........"],"goals":[{"type":"stone"}]},{"id":"L07","name":"Double ice","width":8,"height":8,"colors":5,"moves":16,"grid":["........","........","........","DDDDDDDD","DDDDDDDD","........","........","........"],"goals":[{"type":"ice"}]},{"id":"L08","name":"Six colors","width":8,"height":8,"colors":6,"moves":21,"grid":["........","........","........","........","........","........","........","........"],"goals":[{"type":"color","color":0,"count":30},{"type":"color","color":5,"count":30}]},{"id":"L09","name":"Locked corners","width":8,"height":8,"colors":5,"moves":15,"grid":["BB....BB","B..II..B","...II...",".IIIIII.",".IIIIII.","...II...","B..II..B","BB....BB"],"goals":[{"type":"box"},{"type":"ice"}]},{"id":"L10","name":"Pillars","width":9,"height":9,"colors":5,"moves":10,"grid":[".........",".........",".........","..S...S..","..S...S..","..S...S..","..S...S..",".........","........."],"goals":[{"type":"stone"},{"type":"color","color":1,"count":30}]},{"id":"L11","name":"Frozen floor","width":8,"height":8,"colors":6,"moves":16,"grid":["........","........","........","........","IIIIIIII","IIIIIIII","IIIIIIII","IIIIIIII"],"goals":[{"type":"ice"}]},{"id":"L12","name":"Fortress","width":9,"height":9,"colors":6,"moves":16,"grid":[".........",".SSS.SSS.",".S.....S.",".S.DDD.S.","...DDD...",".S.DDD.S.",".S.....S.",".SSS.SSS.","........."],"goals":[{"type":"ice"}]},{"id":"L13","name":"Diamond","width":9,"height":9,"colors":5,"moves":13,"grid":["###...###","##.....##","#.......#",".........",".........",".........","#.......#","##.....##","###...###"],"goals":[{"type":"color","color":2,"count":36}]},{"id":"L14","name":"Ice river","width":8,"height":8,"colors":5,"moves":12,"grid":["...DD...","...DD...","...DD...","...DD...","...DD...","...DD...","...DD...","...DD..."],"goals":[{"type":"ice"}]},{"id":"L15","name":"Crate wall","width":8,"height":8,"colors":5,"moves":15,"grid":["........","........","........","BBB..BBB","BBB..BBB","........","........","........"],"goals":[{"type":"box"}]},{"id":"L16","name":"Checkerboard","width":8,"height":8,"colors":5,"moves":12,"grid":["........",".I.I.I.I","I.I.I.I.",".I.I.I.I","I.I.I.I.",".I.I.I.I","I.I.I.I.","........"],"goals":[{"type":"ice"}]},{"id":"L17","name":"Twin rooms","width":9,"height":8,"colors":5,"moves":13,"grid":["....#....","....#....","....#....",".........",".........","....#....","....#....","....#...."],"goals":[{"type":"color","color":0,"count":25},{"type":"color","color":4,"count":25}]},{"id":"L18","name":"Stone garden","width":8,"height":8,"colors":5,"moves":12,"grid":["........",".S....S.","...SS...","........","........","...SS...",".S....S.","........"],"goals":[{"type":"stone"},{"type":"color","color":3,"count":20}]},{"id":"L19","name":"Narrow pass","width":6,"height":9,"colors":5,"moves":12,"grid":["......","......","......","......","......","......","......","......","......"],"goals":[{"type":"color","color":1,"count":30}]},{"id":"L20","name":"Deep freeze","width":8,"height":8,"colors":5,"moves":14,"grid":["........","........","........","IIIIIIII","DDDDDDDD","DDDDDDDD","IIIIIIII","........"],"goals":[{"type":"ice"}]},{"id":"L21","name":"Crate corners","width":9,"height":9,"colors":5,"moves":13,"grid":[".........",".........","B..III..B","B..IDI..B","BB.DDD.BB","B..IDI..B","B..III..B",".........","........."],"goals":[{"type":"box"},{"type":"ice"}]},{"id":"L22","name":"Hourglass","width":8,"height":9,"colors":5,"moves":11,"grid":["........","#......#","##IIII##","##IDDI##","##IDDI##","##IDDI##","##IIII##","#......#","........"],"goals":[{"type":"ice"}]},{"id":"L23","name":"Six-color crates","width":8,"height":8,"colors":6,"moves":15,"grid":["........","........","........","........",".BBBBBB.",".BBBBBB.","........","........"],"goals":[{"type":"box"}]},{"id":"L24","name":"Stone rows","width":9,"height":9,"colors":5,"moves":14,"grid":[".........",".........",".SSS.SSS.",".........","...SSS...",".........",".SSS.SSS.",".........","........."],"goals":[{"type":"stone"}]},{"id":"L25","name":"Cellar","width":8,"height":8,"colors":5,"moves":12,"grid":["........","........","........","........","........","B......B","BB....BB","BBBBBBBB"],"goals":[{"type":"box"}]},{"id":"L26","name":"Islands","width":9,"height":9,"colors":5,"moves":15,"grid":["....#....","....#....","....#....",".........","###...###",".........","....#....","....#....","....#...."],"goals":[{"type":"color","color":2,"count":30},{"type":"color","color":3,"count":30}]},{"id":"L27","name":"Three goals","width":8,"height":8,"colors":5,"moves":12,"grid":["B......B","........","..IIII..","..IIII..","........","........","B......B","BB....BB"],"goals":[{"type":"color","color":0,"count":20},{"type":"ice"},{"type":"box"}]},{"id":"L28","name":"Cross","width":9,"height":9,"colors":5,"moves":14,"grid":["###...###","###.I.###","###.I.###","...III...",".IIIIIII.","...III...","###.I.###","###.I.###","###...###"],"goals":[{"type":"ice"}]},{"id":"L29","name":"Vault","width":9,"height":9,"colors":5,"moves":14,"grid":[".........",".........",".........",".........",".........","..SSSSS..","..SBBBS..","..SBBBS..","..SSSSS.."],"goals":[{"type":"stone"},{"type":"box"}]},{"id":"L30","name":"Final exam","width":9,"height":9,"colors":6,"moves":20,"grid":[".........",".S.....S.","..DDDDD..","..D.S.D..","..DSSSD..","..D.S.D..","..DDDDD..",".S.....S.","........."],"goals":[{"type":"ice"},{"type":"stone"}]}];
+const GEM = ['#ef4444', '#22c55e', '#3b82f6', '#facc15', '#a855f7', '#f97316'];
+const T = {
+  en: {
+    lede: 'Play a match-3 level, paint your own, and let AI agents playtest it to estimate how hard it is.',
+    movesLeft: 'moves', tabPlay: 'Play', tabEdit: 'Edit', tabTest: 'Playtest',
+    playHelp: 'Swap two neighbouring gems to line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Swap a special to fire it; swap two specials to combine them.',
+    hint: 'Hint', restart: 'Restart', newBoard: 'New board', seed: 'Seed',
+    editTitle: 'Your level', editHelp: 'Pick a tool and paint on the board. Your level is saved in this browser.',
+    width: 'Width', height: 'Height', colors: 'Gem colors', moveLimit: 'Move limit', goalsTitle: 'Goals',
+    addGoal: 'Add color goal', goalBox: 'Break all crates', goalStone: 'Break all stones', goalIce: 'Clear all ice',
+    playMine: 'Play it', testMine: 'Playtest it', clearMine: 'Start over', jsonTitle: 'Level file',
+    jsonHelp: 'The same JSON the C# core, the runner and Unity read. Paste a level here to load it.',
+    copy: 'Copy', copied: 'Copied.', load: 'Load pasted level', loaded: 'Level loaded.',
+    testTitle: 'Let the agents play',
+    testHelp: 'Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans with 50 simulations per move.',
+    mctsLabel: 'MCTS-50 (slower)', runsLabel: 'games per agent', run: 'Run playtest', stop: 'Stop',
+    foot1: 'Kâhin is a side project: a match-3 game whose levels are playtested by agents to predict how hard they are for players. These rules are the same ones the C# core and the Python reference use; the same seeds give the same games in all three.',
+    foot2: 'Agent results describe agents, not people. Turning them into player pass rates needs playtest data, which is the project\'s next step.',
+    won: 'Level complete', lost: 'Out of moves', stuck: 'No moves left',
+    wonText: (u, w) => `Done in ${u} moves with ${w} cascade waves.`, lostText: p => `You reached ${p}% of the goals.`,
+    again: 'Play again', next: 'Next level', newOne: 'New board', mine: 'My level',
+    hintNone: 'No hint while the level is over.', hintShown: 'Greedy would play the highlighted pair.',
+    tools: { '.': 'Gem', I: 'Ice', D: 'Thick ice', B: 'Crate', S: 'Stone', '#': 'Hole' },
+    gColor: c => `Clear ${c}`, gBox: 'crates', gStone: 'stones', gIce: 'ice',
+    errNoGoal: 'Add at least one goal.', okLevel: 'The level is valid.', errStuck: 'This layout has no possible move.',
+    running: (d, t) => `${d} of ${t} games`, doneIn: s => `Finished in ${s} s.`, stopped: 'Stopped.',
+    verdict: 'Agent difficulty', bands: ['very easy', 'easy', 'medium', 'hard', 'very hard'],
+    verdictNote: 'Based on the greedy agent\'s win rate at this move limit.',
+    winAt: n => `Win rate at ${n} moves`, needTitle: 'Moves the greedy agent needed',
+    needNote: 'Each bar counts the games that took that many moves to win; the line is the current limit.',
+    suggest: 'Move limit for a target win rate (greedy)', target: 'target', limit: 'limit', never: 'not reached',
+    colAgent: 'agent', colWin: 'win', colProg: 'progress', colBest: 'best 5%',
+    best5: 'best 5% = moves used by the best 5% of games, the strongest single predictor in Kristensen et al. (2020).',
+    noAgent: 'Choose at least one agent.', sameSeeds: 'Same seeds as the C# and Python runners: for the sample levels, the random and greedy results here match theirs exactly for the same number of games.'
+  },
+  tr: {
+    lede: 'Bir match-3 bölümü oyna, kendi bölümünü çiz ve yapay zekâ ajanlarına test ettirip ne kadar zor olduğunu gör.',
+    movesLeft: 'hamle', tabPlay: 'Oyna', tabEdit: 'Düzenle', tabTest: 'Test et',
+    playHelp: 'Komşu iki taşı yer değiştir, üç ya da daha fazlasını hizala. Dörtlü roket, L ya da T bomba, beşli renk bombası yapar. Özel taşı oynatınca patlar; iki özel taşı birleştirince güçlenir.',
+    hint: 'İpucu', restart: 'Baştan', newBoard: 'Yeni tahta', seed: 'Seed',
+    editTitle: 'Senin bölümün', editHelp: 'Bir araç seç ve tahtaya çiz. Bölümün bu tarayıcıda saklanır.',
+    width: 'Genişlik', height: 'Yükseklik', colors: 'Taş rengi', moveLimit: 'Hamle sınırı', goalsTitle: 'Hedefler',
+    addGoal: 'Renk hedefi ekle', goalBox: 'Tüm kasaları kır', goalStone: 'Tüm taşları kır', goalIce: 'Tüm buzu temizle',
+    playMine: 'Oyna', testMine: 'Test et', clearMine: 'Sıfırla', jsonTitle: 'Bölüm dosyası',
+    jsonHelp: 'C# çekirdeğin, koşucunun ve Unity\'nin okuduğu JSON\'un aynısı. Bir bölümü buraya yapıştırıp yükleyebilirsin.',
+    copy: 'Kopyala', copied: 'Kopyalandı.', load: 'Yapıştırılanı yükle', loaded: 'Bölüm yüklendi.',
+    testTitle: 'Ajanlar oynasın',
+    testHelp: 'Her ajan bölümü aynı başlangıç tahtalarından defalarca oynar. Random alt sınırdır, greedy bir hamle ileriye bakar, MCTS her hamlede 50 simülasyonla plan yapar.',
+    mctsLabel: 'MCTS-50 (yavaş)', runsLabel: 'oyun / ajan', run: 'Testi başlat', stop: 'Durdur',
+    foot1: 'Kâhin bir yan proje: bölümleri ajanlara oynatıp oyuncular için zorluğunu tahmin eden bir match-3 oyunu. Buradaki kurallar C# çekirdeğiyle ve Python referansıyla aynı; aynı seed üçünde de aynı oyunu verir.',
+    foot2: 'Ajan sonuçları ajanları anlatır, insanları değil. Bunları oyuncu geçme oranına çevirmek için oyuncu testi verisi gerekir; projenin sıradaki adımı bu.',
+    won: 'Bölüm tamam', lost: 'Hamle bitti', stuck: 'Hamle kalmadı',
+    wonText: (u, w) => `${u} hamlede, ${w} zincir dalgasıyla bitti.`, lostText: p => `Hedeflerin %${p}'ine ulaştın.`,
+    again: 'Tekrar oyna', next: 'Sonraki bölüm', newOne: 'Yeni tahta', mine: 'Benim bölümüm',
+    hintNone: 'Bölüm bittiğinde ipucu yok.', hintShown: 'Greedy işaretli çifti oynardı.',
+    tools: { '.': 'Taş', I: 'Buz', D: 'Kalın buz', B: 'Kasa', S: 'Kaya', '#': 'Boşluk' },
+    gColor: c => `${c} topla`, gBox: 'kasa', gStone: 'kaya', gIce: 'buz',
+    errNoGoal: 'En az bir hedef ekle.', okLevel: 'Bölüm geçerli.', errStuck: 'Bu yerleşimde hiç hamle yok.',
+    running: (d, t) => `${t} oyundan ${d}`, doneIn: s => `${s} sn'de bitti.`, stopped: 'Durduruldu.',
+    verdict: 'Ajan zorluğu', bands: ['çok kolay', 'kolay', 'orta', 'zor', 'çok zor'],
+    verdictNote: 'Greedy ajanın bu hamle sınırındaki kazanma oranına göre.',
+    winAt: n => `${n} hamlede kazanma oranı`, needTitle: 'Greedy ajanın ihtiyaç duyduğu hamle',
+    needNote: 'Her çubuk o kadar hamlede kazanılan oyunları sayar; çizgi şu anki sınır.',
+    suggest: 'Hedef kazanma oranı için hamle sınırı (greedy)', target: 'hedef', limit: 'sınır', never: 'ulaşılmadı',
+    colAgent: 'ajan', colWin: 'kazanma', colProg: 'ilerleme', colBest: 'en iyi %5',
+    best5: 'en iyi %5 = en iyi oyunların %5\'inin kullandığı hamle; Kristensen vd. (2020) bunu en güçlü tek tahminci olarak buldu.',
+    noAgent: 'En az bir ajan seç.', sameSeeds: 'C# ve Python koşucularıyla aynı seed\'ler: örnek bölümlerde, aynı sayıda oyun için buradaki random ve greedy sonuçları onlarınkiyle birebir aynı.'
+  }
+};
+let lang = 'en';
+try { if ((navigator.language || '').toLowerCase().startsWith('tr')) lang = 'tr'; } catch (e) {}
+const t = k => T[lang][k];
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('kahin.' + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('kahin.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ------------------------------------------------------------------ state
+const DEFAULT_MINE = { id: 'MINE', name: 'My level', width: 8, height: 8, colors: 5, moves: 20,
+  grid: ['........', '........', '..IIII..', '..IDDI..', '..IDDI..', '..IIII..', '........', 'BBBBBBBB'],
+  goals: [{ type: 'ice' }, { type: 'box' }] };
+let mine = store.get('mine') || JSON.parse(JSON.stringify(DEFAULT_MINE));
+let current = 0;          // index into LEVELS, or -1 for my level
+let seedRun = 0;
+let state = null, shown = '', busy = false, sel = -1, tab = 'play', cursor = 0;
+let tool = 'I', gColor = 0, gCount = 20;
+
+const levelNow = () => current < 0 ? mine : LEVELS[current];
+
+// ---------------------------------------------------------------- drawing
+function gemSvg(c, sp) {
+  if (sp === 4) return '<svg viewBox="0 0 100 100"><use href="#cb"/></svg>';
+  let s = `<svg viewBox="0 0 100 100" style="color:${GEM[c]}"><use href="#g${c}"/>`;
+  if (sp === 1) s += '<use href="#sh"/>'; else if (sp === 2) s += '<use href="#sv"/>'; else if (sp === 3) s += '<use href="#sb"/>';
+  return s + '</svg>';
+}
+function iceStyle(n) {
+  if (!n) return '';
+  const a = n === 1 ? .38 : .7;
+  return `<i class="ice" style="background:linear-gradient(135deg,rgba(214,240,255,${a}),rgba(160,210,245,${a * .8}));box-shadow:inset 0 0 0 2px rgba(255,255,255,${a})"></i>`;
+}
+function cellHtml(tok) {
+  const c0 = tok[0], c1 = tok[1], ice = +tok[2];
+  if (c0 === '#') return ['void', ''];
+  if (c0 === '.') return ['', iceStyle(ice)];
+  if (c0 === 'B') return ['ob', '<svg viewBox="0 0 100 100"><use href="#box"/></svg>'];
+  if (c0 === 'S') return ['ob', `<svg viewBox="0 0 100 100"><use href="#st${c1}"/></svg>`];
+  if (c0 === '*') return ['', iceStyle(ice) + gemSvg(0, 4)];
+  return ['', iceStyle(ice) + gemSvg(+c0, '-hvb'.indexOf(c1))];
+}
+const tokens = snap => snap.split('/').flatMap(r => r.split(','));
+function renderBoard(snap, changed) {
+  const board = $('board'), toks = tokens(snap), w = state.w;
+  board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
+  board.style.maxWidth = Math.round(w * 64) + 'px';
+  board.classList.remove('edit');
+  let html = '';
+  toks.forEach((tok, i) => {
+    const [cls, inner] = cellHtml(tok);
+    const extra = (changed && changed.has(i) && cls !== 'void' ? ' drop' : '') + (i === sel ? ' sel' : '') + (i === cursor ? ' cur' : '');
+    html += `<div class="c ${cls}${extra}" data-i="${i}">${inner}</div>`;
+  });
+  board.innerHTML = html;
+  shown = snap;
+}
+function goalIcon(g) {
+  if (g.type === 'color') return gemSvg(g.color, 0);
+  if (g.type === 'box') return '<svg viewBox="0 0 100 100"><use href="#box"/></svg>';
+  if (g.type === 'stone') return '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
+  return '<svg viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="14" fill="#bfe3f7"/><path d="M24 30 40 46M56 24 74 42M30 70 52 52" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>';
+}
+function renderHud() {
+  $('moves').textContent = state.movesLeft;
+  $('goals').innerHTML = state.goals.map((g, k) => {
+    const p = Math.min(state.progress(k), g.target);
+    return `<div class="goal${p >= g.target ? ' done' : ''}">${goalIcon(g)}<span>${p} / ${g.target}</span></div>`;
+  }).join('');
+}
+
+// ------------------------------------------------------------------- play
+function startLevel(keepSeed) {
+  const lv = levelNow();
+  if (!keepSeed) seedRun = 0;
+  sel = -1;
+  $('banner').classList.remove('show');
+  try {
+    state = K.GameState.fromLevel(lv, K.gameSeed(lv.id, seedRun));
+  } catch (e) {
+    $('play-msg').textContent = e.message;
+    return;
+  }
+  $('play-msg').textContent = '';
+  $('seed').textContent = `${lv.id} · run ${seedRun}`;
+  $('lv-name').textContent = current < 0 ? t('mine') : `${lv.id} · ${lv.name}`;
+  $('lv-desc').textContent = describe(lv);
+  renderBoard(state.snapshot());
+  renderHud();
+  renderLevelStrip();
+}
+function describe(lv) {
+  const grid = lv.grid.join('');
+  const parts = [`${lv.width}×${lv.height}`, `${lv.colors} ${lang === 'tr' ? 'renk' : 'colors'}`, `${lv.moves} ${lang === 'tr' ? 'hamle' : 'moves'}`];
+  const n = ch => grid.split(ch).length - 1;
+  if (n('B')) parts.push(`${n('B')} ${t('gBox')}`);
+  if (n('S')) parts.push(`${n('S')} ${t('gStone')}`);
+  if (n('I') + n('D')) parts.push(`${n('I') + n('D')} ${t('gIce')}`);
+  return parts.join(' · ');
+}
+async function play(a, b) {
+  if (busy || !state || state.status !== K.PLAYING) return;
+  if (!state.isValidMove(a, b)) { await nudge(a, b); return; }
+  busy = true;
+  sel = -1;
+  document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
+  const frames = [];
+  state.waveListener = e => frames.push(e);
+  const res = state.applyMove(a, b);
+  state.waveListener = null;
+  const speed = reduced ? 0 : 1;
+  // show the swap
+  const toks = tokens(shown);
+  const w = state.w, horiz = b === a + 1 || a === b + 1;
+  const ca = document.querySelector(`.c[data-i="${a}"]`), cb = document.querySelector(`.c[data-i="${b}"]`);
+  const lo = Math.min(a, b) === a ? ca : cb, hi = lo === ca ? cb : ca;
+  if (speed && lo && hi) {
+    lo.classList.add(horiz ? 'swapr' : 'swapd'); hi.classList.add(horiz ? 'swapl' : 'swapu');
+    await sleep(150);
+  }
+  const lo_i = Math.min(a, b), hi_i = Math.max(a, b);
+  [toks[lo_i], toks[hi_i]] = [toks[hi_i], toks[lo_i]];
+  const rows = [];
+  for (let y = 0; y < state.h; y++) rows.push(toks.slice(y * w, y * w + w).join(','));
+  renderBoard(rows.join('/'));
+  for (const f of frames) {
+    for (const i of f.hits) {
+      const el = document.querySelector(`.c[data-i="${i}"]`);
+      if (el) el.classList.add('pop');
+    }
+    if (speed) await sleep(190);
+    const before = tokens(shown), after = tokens(f.board), changed = new Set();
+    after.forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
+    renderBoard(f.board, changed);
+    renderHudPartial();
+    if (speed) await sleep(170);
+  }
+  const final = state.snapshot();
+  if (final !== shown) {
+    const before = tokens(shown), changed = new Set();
+    tokens(final).forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
+    renderBoard(final, changed);
+  }
+  renderHud();
+  busy = false;
+  if (state.status !== K.PLAYING) endBanner(res);
+}
+function renderHudPartial() { renderHud(); }
+async function nudge(a, b) {
+  for (const i of [a, b]) {
+    const el = document.querySelector(`.c[data-i="${i}"]`);
+    if (el) { el.classList.remove('pop'); el.classList.add('pop', 'ob'); setTimeout(() => el.classList.remove('pop', 'ob'), 250); }
+  }
+}
+function endBanner() {
+  const s = state.status;
+  $('b-title').textContent = s === K.WON ? t('won') : s === K.LOST ? t('lost') : t('stuck');
+  $('b-text').textContent = s === K.WON ? t('wonText')(state.movesUsed, state.totalWaves) : t('lostText')(Math.round(state.progressFraction() * 100));
+  $('b-again').textContent = s === K.WON ? t('newOne') : t('again');
+  $('b-next').textContent = t('next');
+  $('b-next').hidden = current < 0 || current === LEVELS.length - 1;
+  $('banner').classList.add('show');
+}
+$('b-again').onclick = () => { if (state.status === K.WON) seedRun++; startLevel(true); };
+$('b-next').onclick = () => { current = Math.min(LEVELS.length - 1, current + 1); startLevel(); };
+$('restart').onclick = () => startLevel(true);
+$('newboard').onclick = () => { seedRun++; startLevel(true); };
+$('hint').onclick = () => {
+  if (busy) return;
+  if (!state || state.status !== K.PLAYING) { $('play-msg').textContent = t('hintNone'); return; }
+  const m = new K.GreedyAgent(Date.now()).choose(state);
+  document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
+  for (const i of m) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('hint'); }
+  $('play-msg').textContent = t('hintShown');
+};
+
+// pointer input: tap-tap or swipe
+let down = null;
+$('board').addEventListener('pointerdown', e => {
+  const cell = e.target.closest('.c');
+  if (!cell) return;
+  const i = +cell.dataset.i;
+  if (tab === 'edit') { painting = true; paint(i); e.preventDefault(); return; }
+  down = { i, x: e.clientX, y: e.clientY, size: cell.getBoundingClientRect().width };
+  try { $('board').setPointerCapture(e.pointerId); } catch (err) {}
+});
+$('board').addEventListener('pointermove', e => {
+  if (tab === 'edit') {
+    if (!painting) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = el && el.closest && el.closest('.c');
+    if (cell) paint(+cell.dataset.i);
+    return;
+  }
+  if (!down || !state) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < down.size * 0.45) return;
+  const w = state.w, x = down.i % w, y = Math.floor(down.i / w);
+  let nx = x, ny = y;
+  if (Math.abs(dx) > Math.abs(dy)) nx += Math.sign(dx); else ny += Math.sign(dy);
+  const from = down.i;
+  down = null;
+  if (nx < 0 || ny < 0 || nx >= w || ny >= state.h) return;
+  play(from, ny * w + nx);
+});
+$('board').addEventListener('pointerup', () => {
+  painting = false;
+  if (!down || !state) { down = null; return; }
+  const i = down.i;
+  down = null;
+  if (sel >= 0 && sel !== i) {
+    const a = sel, w = state.w;
+    const adj = Math.abs(a - i) === w || (Math.abs(a - i) === 1 && Math.floor(a / w) === Math.floor(i / w));
+    if (adj) { play(a, i); return; }
+  }
+  sel = sel === i ? -1 : i;
+  document.querySelectorAll('.c.sel').forEach(e => e.classList.remove('sel'));
+  if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
+});
+$('board').addEventListener('pointercancel', () => { down = null; painting = false; });
+$('board').tabIndex = 0;
+$('board').setAttribute('aria-label', 'Board: arrow keys move, Enter selects, then an arrow key swaps');
+$('board').addEventListener('keydown', e => {
+  if (tab === 'edit' || !state || busy) return;
+  const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const w = state.w;
+  if (dirs[e.key]) {
+    e.preventDefault();
+    const x = cursor % w + dirs[e.key][0], y = Math.floor(cursor / w) + dirs[e.key][1];
+    if (x < 0 || y < 0 || x >= w || y >= state.h) return;
+    const next = y * w + x;
+    if (sel >= 0) { const a = sel; cursor = next; play(a, next); return; }
+    cursor = next;
+    document.querySelectorAll('.c.cur').forEach(el => el.classList.remove('cur'));
+    const el = document.querySelector(`.c[data-i="${cursor}"]`);
+    if (el) el.classList.add('cur');
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    sel = sel === cursor ? -1 : cursor;
+    document.querySelectorAll('.c.sel').forEach(el => el.classList.remove('sel'));
+    if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
+  }
+});
+
+// ---------------------------------------------------------------- levels
+function renderLevelStrip() {
+  const items = LEVELS.map((lv, k) => `<button data-k="${k}" aria-pressed="${k === current}"><b>${lv.id}</b><span>${lv.name}</span></button>`);
+  items.push(`<button data-k="-1" aria-pressed="${current < 0}"><b>★</b><span>${t('mine')}</span></button>`);
+  $('levels').innerHTML = items.join('');
+}
+$('levels').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || busy) return;
+  current = +b.dataset.k;
+  seedRun = 0;
+  if (tab === 'edit') {
+    if (current >= 0) setTab('play'); else { renderEditor(); renderLevelStrip(); }
+    return;
+  }
+  startLevel();
+  if (tab === 'test') renderResults(null);
+});
+
+// ------------------------------------------------------------------ tabs
+function setTab(name) {
+  tab = name;
+  for (const n of ['play', 'edit', 'test']) {
+    $('tab-' + n).setAttribute('aria-selected', String(n === name));
+    $('pane-' + n).classList.toggle('on', n === name);
+  }
+  if (name === 'edit') { current = -1; renderEditor(); renderLevelStrip(); }
+  else if (state) { startLevel(true); }
+}
+$('tab-play').onclick = () => setTab('play');
+$('tab-edit').onclick = () => setTab('edit');
+$('tab-test').onclick = () => setTab('test');
+
+// ---------------------------------------------------------------- editor
+let painting = false;
+const TOOLS = ['.', 'I', 'D', 'B', 'S', '#'];
+function toolIcon(ch) {
+  if (ch === '.') return `<svg viewBox="0 0 100 100">${'<use href="#ph"/>'}</svg>`;
+  if (ch === 'I' || ch === 'D') return `<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" rx="12" fill="rgba(200,232,250,${ch === 'I' ? .5 : .9})"/></svg>`;
+  if (ch === 'B') return '<svg viewBox="0 0 100 100"><use href="#box"/></svg>';
+  if (ch === 'S') return '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
+  return '<svg viewBox="0 0 100 100"><path d="M25 25 75 75M75 25 25 75" stroke="#999" stroke-width="8" stroke-linecap="round"/></svg>';
+}
+function renderEditor() {
+  $('tools').innerHTML = TOOLS.map(ch => `<button data-tool="${ch}" aria-pressed="${ch === tool}">${toolIcon(ch)}<span>${t('tools')[ch]}</span></button>`).join('');
+  for (const el of document.querySelectorAll('#pane-edit .stepper')) {
+    const k = el.dataset.k;
+    el.querySelector('output').textContent = k === 'gcount' ? gCount : mine[k];
+  }
+  $('swatches').innerHTML = Array.from({ length: mine.colors }, (_, c) => `<button data-c="${c}" aria-pressed="${c === gColor}" aria-label="color ${c}">${gemSvg(c, 0)}</button>`).join('');
+  const grid = mine.grid.join('');
+  const has = { box: grid.includes('B'), stone: grid.includes('S'), ice: /[ID]/.test(grid) };
+  mine.goals = mine.goals.filter(g => g.type === 'color' ? g.color < mine.colors : has[g.type]);
+  for (const k of ['box', 'stone', 'ice']) {
+    const cb = $('g-' + k);
+    cb.disabled = !has[k];
+    cb.checked = mine.goals.some(g => g.type === k);
+  }
+  $('glist').innerHTML = mine.goals.filter(g => g.type === 'color').map(g => {
+    const k = mine.goals.indexOf(g);
+    return `<div class="gitem">${gemSvg(g.color, 0)}<span>${t('gColor')(g.count)}</span><button class="x" data-g="${k}" aria-label="remove">×</button></div>`;
+  }).join('');
+  drawEditBoard();
+  validateMine();
+  store.set('mine', mine);
+  $('json').value = JSON.stringify(mine, null, 2);
+}
+function drawEditBoard() {
+  const board = $('board'), w = mine.width;
+  board.classList.add('edit');
+  board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
+  board.style.maxWidth = Math.round(w * 64) + 'px';
+  let html = '';
+  mine.grid.join('').split('').forEach((ch, i) => {
+    let inner = '', cls = '';
+    if (ch === '#') cls = 'void';
+    else if (ch === 'B') inner = '<svg viewBox="0 0 100 100"><use href="#box"/></svg>';
+    else if (ch === 'S') inner = '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
+    else inner = iceStyle(ch === 'I' ? 1 : ch === 'D' ? 2 : 0) + '<svg viewBox="0 0 100 100"><use href="#ph"/></svg>';
+    html += `<div class="c ${cls}" data-i="${i}">${inner}</div>`;
+  });
+  board.innerHTML = html;
+  $('moves').textContent = mine.moves;
+  $('goals').innerHTML = mine.goals.map(g => `<div class="goal">${goalIcon(g)}<span>${g.type === 'color' ? g.count : '✓'}</span></div>`).join('');
+}
+function paint(i) {
+  const w = mine.width, y = Math.floor(i / w), x = i % w;
+  const row = mine.grid[y];
+  if (row[x] === tool) return;
+  mine.grid[y] = row.slice(0, x) + tool + row.slice(x + 1);
+  const g = mine.grid.join('');
+  if (tool === 'B' && !mine.goals.some(q => q.type === 'box') && (g.match(/B/g) || []).length === 1) mine.goals.push({ type: 'box' });
+  if (tool === 'S' && !mine.goals.some(q => q.type === 'stone') && (g.match(/S/g) || []).length === 1) mine.goals.push({ type: 'stone' });
+  if ((tool === 'I' || tool === 'D') && !mine.goals.some(q => q.type === 'ice') && (g.match(/[ID]/g) || []).length === 1) mine.goals.push({ type: 'ice' });
+  renderEditor();
+}
+function resize(w, h) {
+  const grid = [];
+  for (let y = 0; y < h; y++) {
+    const old = mine.grid[y] || '';
+    let row = '';
+    for (let x = 0; x < w; x++) row += old[x] || '.';
+    grid.push(row);
+  }
+  mine.width = w; mine.height = h; mine.grid = grid;
+}
+function validateMine() {
+  const msg = $('edit-msg');
+  msg.className = 'msg';
+  if (!mine.goals.length) { msg.textContent = t('errNoGoal'); msg.classList.add('err'); return false; }
+  try {
+    const st = K.GameState.fromLevel(mine, K.gameSeed(mine.id, 0));
+    if (st.status === K.STUCK) { msg.textContent = t('errStuck'); msg.classList.add('err'); return false; }
+  } catch (e) { msg.textContent = e.message; msg.classList.add('err'); return false; }
+  msg.textContent = t('okLevel'); msg.classList.add('ok');
+  return true;
+}
+$('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { tool = b.dataset.tool; renderEditor(); } });
+$('swatches').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { gColor = +b.dataset.c; renderEditor(); } });
+$('glist').addEventListener('click', e => { const b = e.target.closest('button.x'); if (b) { mine.goals.splice(+b.dataset.g, 1); renderEditor(); } });
+for (const el of document.querySelectorAll('#pane-edit .stepper')) {
+  const [minus, , plus] = el.children;
+  const step = d => {
+    const k = el.dataset.k;
+    if (k === 'width' || k === 'height') {
+      const v = Math.max(3, Math.min(10, mine[k] + d));
+      resize(k === 'width' ? v : mine.width, k === 'height' ? v : mine.height);
+    } else if (k === 'colors') mine.colors = Math.max(3, Math.min(6, mine.colors + d));
+    else if (k === 'moves') mine.moves = Math.max(1, Math.min(60, mine.moves + d));
+    else gCount = Math.max(1, Math.min(200, gCount + d * 5));
+    renderEditor();
+  };
+  minus.onclick = () => step(-1);
+  plus.onclick = () => step(1);
+}
+$('addgoal').onclick = () => {
+  const ex = mine.goals.find(g => g.type === 'color' && g.color === gColor);
+  if (ex) ex.count = gCount; else mine.goals.push({ type: 'color', color: gColor, count: gCount });
+  renderEditor();
+};
+for (const k of ['box', 'stone', 'ice']) {
+  $('g-' + k).onchange = e => {
+    mine.goals = mine.goals.filter(g => g.type !== k);
+    if (e.target.checked) mine.goals.push({ type: k });
+    renderEditor();
+  };
+}
+$('playmine').onclick = () => { if (validateMine()) { current = -1; setTab('play'); } };
+$('testmine').onclick = () => { if (validateMine()) { current = -1; setTab('test'); } };
+$('clearmine').onclick = () => { mine = JSON.parse(JSON.stringify(DEFAULT_MINE)); renderEditor(); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('json').value); $('edit-msg').textContent = t('copied'); }
+  catch (e) { $('json').select(); }
+};
+$('load').onclick = () => {
+  try {
+    const d = JSON.parse($('json').value);
+    K.validateLevel(d);
+    mine = { id: 'MINE', name: d.name || 'My level', width: d.width, height: d.height, colors: d.colors, moves: d.moves, grid: d.grid.slice(), goals: d.goals.map(g => Object.assign({}, g)) };
+    renderEditor();
+    $('edit-msg').textContent = t('loaded');
+  } catch (e) { $('edit-msg').textContent = e.message; $('edit-msg').className = 'msg err'; }
+};
+
+// --------------------------------------------------------------- playtest
+let worker = null, runStart = 0;
+const WORKER_SRC = `
+self.onmessage = function (e) {
+  const K = self.Kahin, d = e.data, lv = d.level, HIGH = 99, out = {};
+  let done = 0;
+  const total = d.agents.length * d.runs;
+  for (const spec of d.agents) {
+    const exact = spec === 'random' || spec === 'greedy';
+    const play = exact ? Object.assign({}, lv, { moves: HIGH }) : lv;
+    const rows = [];
+    for (let r = 0; r < d.runs; r++) {
+      const st = K.GameState.fromLevel(play, K.gameSeed(lv.id, r));
+      const ag = K.makeAgent(spec, K.agentSeed(lv.id, spec, r));
+      const traj = [];
+      while (st.status === K.PLAYING) { const m = ag.choose(st); st.applyMove(m[0], m[1]); traj.push(st.progressFraction()); }
+      rows.push({ won: st.status === K.WON, used: st.movesUsed, status: st.status, traj: traj });
+      done++;
+      if (done % 4 === 0 || done === total) postMessage({ type: 'progress', done: done, total: total });
+    }
+    out[spec] = { exact: exact, rows: rows };
+  }
+  postMessage({ type: 'done', out: out });
+};`;
+function stats(entry, limit) {
+  // per-run outcome at the real move limit
+  const runs = entry.rows.map(r => {
+    if (!entry.exact) return { won: r.won, used: r.used, progress: r.traj.length ? r.traj[r.traj.length - 1] : 0 };
+    const won = r.won && r.used <= limit;
+    const used = won ? r.used : Math.min(limit, r.used);
+    const k = Math.min(limit, r.traj.length) - 1;
+    return { won, used, progress: won ? 1 : (k >= 0 ? r.traj[k] : 0) };
+  });
+  const n = runs.length, wins = runs.filter(r => r.won).length;
+  const ranked = runs.slice().sort((p, q) => (q.won - p.won) || (p.used - q.used) || (q.progress - p.progress));
+  const k = Math.max(1, Math.ceil(0.05 * n));
+  return { win: wins / n, progress: runs.reduce((s, r) => s + r.progress, 0) / n,
+    best5: ranked.slice(0, k).reduce((s, r) => s + r.used, 0) / k };
+}
+function band(p) { return p >= .9 ? 0 : p >= .7 ? 1 : p >= .45 ? 2 : p >= .2 ? 3 : 4; }
+const AGENT_COLOR = { random: '#9b93a3', greedy: '#ff5a4a', mcts50: '#2c2037' };
+let lastOut = null;
+function renderResults(out) {
+  lastOut = out;
+  const box = $('results');
+  if (!out) { box.innerHTML = ''; return; }
+  const lv = levelNow(), limit = lv.moves;
+  const specs = Object.keys(out);
+  const st = {};
+  for (const s of specs) st[s] = stats(out[s], limit);
+  const ref = st.greedy || st[specs[specs.length - 1]];
+  const bd = band(ref.win);
+  let html = `<div class="verdict"><b>${t('bands')[bd]}</b><span class="small">${t('verdict')} · ${t('verdictNote')}</span></div>`;
+  html += `<p class="small" style="margin:10px 0 0">${t('winAt')(limit)}</p><div class="bars">`;
+  for (const s of specs) {
+    const v = st[s].win;
+    html += `<div class="bar"><span>${s === 'mcts50' ? 'MCTS-50' : s[0].toUpperCase() + s.slice(1)}</span><div class="track"><i style="width:${(v * 100).toFixed(1)}%;background:${AGENT_COLOR[s] || '#555'}"></i></div><output>${Math.round(v * 100)}%</output></div>`;
+  }
+  html += '</div>';
+  html += `<table><thead><tr><th>${t('colAgent')}</th><th>${t('colWin')}</th><th>${t('colProg')}</th><th>${t('colBest')}</th></tr></thead><tbody>`;
+  for (const s of specs) html += `<tr><td>${s}</td><td>${(st[s].win * 100).toFixed(0)}%</td><td>${(st[s].progress * 100).toFixed(0)}%</td><td>${st[s].best5.toFixed(1)}</td></tr>`;
+  html += `</tbody></table><p class="small">${t('best5')}</p>`;
+  if (out.greedy) {
+    const need = out.greedy.rows.map(r => r.won ? r.used : Infinity);
+    const finite = need.filter(Number.isFinite);
+    html += `<h3 style="margin-top:16px">${t('needTitle')}</h3><div class="hist"><svg id="histsvg"></svg></div><p class="small">${t('needNote')}</p>`;
+    html += `<p style="margin:12px 0 4px;font-weight:600">${t('suggest')}</p><table><thead><tr><th>${t('target')}</th><th>${t('limit')}</th></tr></thead><tbody>`;
+    for (const target of [0.3, 0.5, 0.7, 0.9]) {
+      const sorted = finite.slice().sort((a, b) => a - b), idx = Math.ceil(target * need.length) - 1;
+      const L = idx < sorted.length ? sorted[idx] : null;
+      html += `<tr><td>${Math.round(target * 100)}%</td><td>${L === null ? t('never') : L}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    box.innerHTML = html + `<p class="small" style="margin-top:10px">${t('sameSeeds')}</p>`;
+    drawHist(need, limit);
+  } else {
+    box.innerHTML = html;
+  }
+}
+function drawHist(need, limit) {
+  const svg = $('histsvg');
+  if (!svg) return;
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    if (!W) return;
+    const finite = need.filter(Number.isFinite);
+    const maxM = Math.max(limit + 2, ...finite, 10);
+    const counts = new Array(maxM + 1).fill(0);
+    for (const v of finite) counts[v]++;
+    const top = Math.max(1, ...counts), bw = W / (maxM + 1), pad = 18;
+    let s = '';
+    counts.forEach((c, m) => {
+      if (!c) return;
+      const h = (H - pad - 6) * c / top;
+      s += `<rect x="${(m * bw + 1).toFixed(1)}" y="${(H - pad - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${m <= limit ? '#ff5a4a' : '#c9c1d1'}"/>`;
+    });
+    const lx = (limit + 1) * bw;
+    s += `<line x1="${lx}" x2="${lx}" y1="0" y2="${H - pad}" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>`;
+    const step = W < 380 ? 10 : 5;
+    for (let m = 0; m <= maxM; m += step) s += `<text x="${(m * bw + bw / 2).toFixed(1)}" y="${H - 3}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">${m}</text>`;
+    svg.innerHTML = s;
+  };
+  const ro = new ResizeObserver(draw);
+  ro.observe(svg);
+  draw();
+}
+$('run').onclick = () => {
+  const agents = [];
+  if ($('a-random').checked) agents.push('random');
+  if ($('a-greedy').checked) agents.push('greedy');
+  if ($('a-mcts').checked) agents.push('mcts50');
+  if (!agents.length) { $('prog-text').textContent = t('noAgent'); return; }
+  const lv = levelNow();
+  if (current < 0 && !validateMine()) { $('prog-text').textContent = $('edit-msg').textContent; return; }
+  if (worker) worker.terminate();
+  const src = $('kahin-core').textContent + '\n' + WORKER_SRC;
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  runStart = performance.now();
+  $('run').disabled = true; $('stop').disabled = false;
+  $('prog').style.width = '0%';
+  renderResults(null);
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.type === 'progress') {
+      $('prog').style.width = (100 * d.done / d.total).toFixed(1) + '%';
+      $('prog-text').textContent = t('running')(d.done, d.total);
+    } else {
+      $('prog-text').textContent = t('doneIn')(((performance.now() - runStart) / 1000).toFixed(1));
+      $('run').disabled = false; $('stop').disabled = true;
+      worker.terminate(); worker = null;
+      renderResults(d.out);
+    }
+  };
+  worker.onerror = e => { $('prog-text').textContent = e.message; $('run').disabled = false; $('stop').disabled = true; };
+  worker.postMessage({ level: JSON.parse(JSON.stringify(lv)), agents, runs: +$('runs').value });
+};
+$('stop').onclick = () => {
+  if (worker) { worker.terminate(); worker = null; }
+  $('run').disabled = false; $('stop').disabled = true;
+  $('prog-text').textContent = t('stopped');
+};
+
+// ---------------------------------------------------------------- legend, language
+function renderLegend() {
+  const items = [[gemSvg(2, 1), lang === 'tr' ? 'Roket: satırı temizler' : 'Rocket: clears its row'],
+    [gemSvg(4, 3), lang === 'tr' ? 'Bomba: 3×3 alan' : 'Bomb: 3×3 area'],
+    [gemSvg(0, 4), lang === 'tr' ? 'Renk bombası: bir rengin tamamı' : 'Color bomb: every gem of one color'],
+    ['<svg viewBox="0 0 100 100"><use href="#box"/></svg>', lang === 'tr' ? 'Kasa: yanında eşleştir' : 'Crate: match next to it'],
+    ['<svg viewBox="0 0 100 100"><use href="#st2"/></svg>', lang === 'tr' ? 'Kaya: iki vuruş' : 'Stone: two hits']];
+  $('legend').innerHTML = items.map(([svg, label]) => `<span>${svg}${label}</span>`).join('');
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  $('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
+  $('lang-tr').setAttribute('aria-pressed', String(lang === 'tr'));
+  for (const el of document.querySelectorAll('[data-t]')) { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; }
+  renderLegend();
+  renderLevelStrip();
+  if (state) { $('lv-name').textContent = current < 0 ? t('mine') : `${levelNow().id} · ${levelNow().name}`; $('lv-desc').textContent = describe(levelNow()); }
+  if (tab === 'edit') renderEditor();
+  if (lastOut) renderResults(lastOut);
+  if ($('banner').classList.contains('show')) endBanner();
+}
+$('lang-en').onclick = () => { lang = 'en'; store.set('lang', lang); applyLang(); };
+$('lang-tr').onclick = () => { lang = 'tr'; store.set('lang', lang); applyLang(); };
+const savedLang = store.get('lang');
+if (savedLang === 'en' || savedLang === 'tr') lang = savedLang;
+startLevel();
+applyLang();
+self.__kahinLab = { get busy() { return busy; } };
+}
+</script>
+</body>
+</html>

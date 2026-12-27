@@ -1,0 +1,24 @@
+{
+  "id": "L22",
+  "name": "Hourglass",
+  "width": 8,
+  "height": 9,
+  "colors": 5,
+  "moves": 11,
+  "grid": [
+    "........",
+    "#......#",
+    "##IIII##",
+    "##IDDI##",
+    "##IDDI##",
+    "##IDDI##",
+    "##IIII##",
+    "#......#",
+    "........"
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ]
+}

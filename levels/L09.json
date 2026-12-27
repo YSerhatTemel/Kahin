@@ -1,0 +1,26 @@
+{
+  "id": "L09",
+  "name": "Locked corners",
+  "width": 8,
+  "height": 8,
+  "colors": 5,
+  "moves": 15,
+  "grid": [
+    "BB....BB",
+    "B..II..B",
+    "...II...",
+    ".IIIIII.",
+    ".IIIIII.",
+    "...II...",
+    "B..II..B",
+    "BB....BB"
+  ],
+  "goals": [
+    {
+      "type": "box"
+    },
+    {
+      "type": "ice"
+    }
+  ]
+}

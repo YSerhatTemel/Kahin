@@ -1,0 +1,23 @@
+{
+  "id": "L16",
+  "name": "Checkerboard",
+  "width": 8,
+  "height": 8,
+  "colors": 5,
+  "moves": 12,
+  "grid": [
+    "........",
+    ".I.I.I.I",
+    "I.I.I.I.",
+    ".I.I.I.I",
+    "I.I.I.I.",
+    ".I.I.I.I",
+    "I.I.I.I.",
+    "........"
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ]
+}

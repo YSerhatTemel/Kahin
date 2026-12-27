@@ -1,0 +1,24 @@
+{
+  "id": "L12",
+  "name": "Fortress",
+  "width": 9,
+  "height": 9,
+  "colors": 6,
+  "moves": 16,
+  "grid": [
+    ".........",
+    ".SSS.SSS.",
+    ".S.....S.",
+    ".S.DDD.S.",
+    "...DDD...",
+    ".S.DDD.S.",
+    ".S.....S.",
+    ".SSS.SSS.",
+    "........."
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "L30",
+  "name": "Final exam",
+  "width": 9,
+  "height": 9,
+  "colors": 6,
+  "moves": 20,
+  "grid": [
+    ".........",
+    ".S.....S.",
+    "..DDDDD..",
+    "..D.S.D..",
+    "..DSSSD..",
+    "..D.S.D..",
+    "..DDDDD..",
+    ".S.....S.",
+    "........."
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    },
+    {
+      "type": "stone"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "L20",
+  "name": "Deep freeze",
+  "width": 8,
+  "height": 8,
+  "colors": 5,
+  "moves": 14,
+  "grid": [
+    "........",
+    "........",
+    "........",
+    "IIIIIIII",
+    "DDDDDDDD",
+    "DDDDDDDD",
+    "IIIIIIII",
+    "........"
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ]
+}

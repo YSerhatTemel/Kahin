@@ -1,0 +1,31 @@
+{
+  "id": "L27",
+  "name": "Three goals",
+  "width": 8,
+  "height": 8,
+  "colors": 5,
+  "moves": 12,
+  "grid": [
+    "B......B",
+    "........",
+    "..IIII..",
+    "..IIII..",
+    "........",
+    "........",
+    "B......B",
+    "BB....BB"
+  ],
+  "goals": [
+    {
+      "type": "color",
+      "color": 0,
+      "count": 20
+    },
+    {
+      "type": "ice"
+    },
+    {
+      "type": "box"
+    }
+  ]
+}

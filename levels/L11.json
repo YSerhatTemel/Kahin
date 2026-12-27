@@ -1,0 +1,23 @@
+{
+  "id": "L11",
+  "name": "Frozen floor",
+  "width": 8,
+  "height": 8,
+  "colors": 6,
+  "moves": 16,
+  "grid": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "IIIIIIII",
+    "IIIIIIII",
+    "IIIIIIII",
+    "IIIIIIII"
+  ],
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ]
+}
