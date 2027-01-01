@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kâhin Lab</title>
+<meta name="description" content="Play a match-3 level, paint your own, and let AI agents playtest it to estimate how hard it is.">
 <meta name="claude:search" content="Kâhin Lab is a match-3 puzzle prototype and level-design tool in the browser. You can play thirty sample levels, paint your own level with ice, boxes and stones, and let random, greedy and Monte Carlo tree search agents playtest it to estimate how hard it is and which move limit to set. It looks like a gem tray on a clean white page with a tabbed side panel. Similar to Candy Crush or Royal Match style puzzle games and their level editors.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -281,10 +282,12 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
 <style>
 footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 36px;max-width:1240px;margin:0 auto;color:var(--muted);font-size:14px}
 footer p{margin:0 0 6px;max-width:80ch}
+footer a{color:inherit}
 </style>
 <footer>
   <p data-t="foot1">Kâhin is a side project: a match-3 game whose levels are playtested by agents to predict how hard they are for players. These rules are the same ones the C# core and the Python reference use; the same seeds give the same games in all three.</p>
   <p data-t="foot2">Agent results describe agents, not people. Turning them into player pass rates needs playtest data, which is the project's next step.</p>
+  <p><a href="https://github.com/YSerhatTemel/Kahin" data-t="source">Source code, results and documentation on GitHub</a></p>
 </footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1201,6 +1204,7 @@ const T = {
     mcts200Label: 'MCTS-200 (strongest, takes longest)', runsLabel: 'games per agent', run: 'Run playtest', stop: 'Stop',
     foot1: 'Kâhin is a side project: a match-3 game whose levels are playtested by agents to predict how hard they are for players. These rules are the same ones the C# core and the Python reference use; the same seeds give the same games in all three.',
     foot2: 'Agent results describe agents, not people. Turning them into player pass rates needs playtest data, which is the project\'s next step.',
+    source: 'Source code, results and documentation on GitHub',
     won: 'Level complete', lost: 'Out of moves', stuck: 'No moves left',
     wonText: (u, w) => `Done in ${u} moves with ${w} cascade waves.`, lostText: p => `You reached ${p}% of the goals.`,
     again: 'Play again', next: 'Next level', newOne: 'New board', mine: 'My level',
@@ -1244,6 +1248,7 @@ const T = {
     mcts200Label: 'MCTS-200 (en güçlü, en uzun süren)', runsLabel: 'oyun / ajan', run: 'Testi başlat', stop: 'Durdur',
     foot1: 'Kâhin bir yan proje: bölümleri ajanlara oynatıp oyuncular için zorluğunu tahmin eden bir match-3 oyunu. Buradaki kurallar C# çekirdeğiyle ve Python referansıyla aynı; aynı seed üçünde de aynı oyunu verir.',
     foot2: 'Ajan sonuçları ajanları anlatır, insanları değil. Bunları oyuncu geçme oranına çevirmek için oyuncu testi verisi gerekir; projenin sıradaki adımı bu.',
+    source: 'Kaynak kodu, sonuçlar ve belgeler GitHub\'da',
     won: 'Bölüm tamam', lost: 'Hamle bitti', stuck: 'Hamle kalmadı',
     wonText: (u, w) => `${u} hamlede, ${w} zincir dalgasıyla bitti.`, lostText: p => `Hedeflerin %${p}'ine ulaştın.`,
     again: 'Tekrar oyna', next: 'Sonraki bölüm', newOne: 'Yeni tahta', mine: 'Benim bölümüm',
@@ -2089,10 +2094,13 @@ function applyLang() {
 }
 $('lang-en').onclick = () => { lang = 'en'; store.set('lang', lang); applyLang(); };
 $('lang-tr').onclick = () => { lang = 'tr'; store.set('lang', lang); applyLang(); };
-const savedLang = store.get('lang');
-if (savedLang === 'en' || savedLang === 'tr') lang = savedLang;
+// A link can open the page at a level, a tab and a language: ?level=L13&tab=test&lang=tr
+const link = new URLSearchParams(location.search);
+lang = [link.get('lang'), store.get('lang'), lang].find(l => l === 'en' || l === 'tr');
+current = Math.max(0, LEVELS.findIndex(l => l.id === link.get('level')));
 startLevel();
 applyLang();
+if (TABS.includes(link.get('tab'))) setTab(link.get('tab'));
 self.__kahinLab = { K, LEVELS, SAMPLE, get busy() { return busy; }, get state() { return state; }, get mine() { return mine; }, get tested() { return tested; }, get watched() { return watched; } };
 }
 </script>

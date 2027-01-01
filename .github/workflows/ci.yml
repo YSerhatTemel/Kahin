@@ -51,3 +51,29 @@ jobs:
       # C# plays the published random and greedy games again, and every one must come out the same
       - run: dotnet run -c Release --project csharp/Kahin.Runner -- --agents random,greedy --runs 100 --out results/ci
       - run: python3 python/tools/compare_runs.py results/py-runs.csv results/ci-runs.csv
+
+  # The live demo, https://yserhattemel.github.io/Kahin/, from the main branch once every test has passed.
+  # Needs Settings > Pages > Source: GitHub Actions.
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [python, javascript, csharp]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - uses: actions/checkout@v7
+      # The Lab alone. The playtest page shows a contact address, so it goes online when the study
+      # starts: add web/dist/playtest.html before site/ in this line.
+      - run: mkdir site && cp web/dist/index.html site/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

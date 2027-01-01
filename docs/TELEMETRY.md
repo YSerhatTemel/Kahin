@@ -44,7 +44,10 @@ and loads nothing from other sites, fonts included.
 - URL options: `?levels=6&attempts=3` (the defaults), `levels=all`, `lang=en`, and
   `pool=L01-L12` (a range or a comma list) to draw only from some levels, for a pilot.
   The main study (proposal: 10 random levels of 30 per player) is `?levels=10`.
-- Change `CONTACT` at the top of the page's script before sharing it.
+- Change `CONTACT` at the top of the page's script before sharing it. The live demo holds the Lab
+  alone; the `pages` job in `.github/workflows/ci.yml` says how to put this page next to it.
+- Share it as a web address, not as a file: in tests with Chrome on Windows, the page sometimes
+  lost its saved records on a reload when it was opened from a file, and never on a web address.
 - Several people can play on one device ("someone else will play on this device"
   on the results screen); the export then holds all of their records.
 - Records of build `web-playtest-0.1` can hold a `quit` for a game that was won or lost,

@@ -242,6 +242,22 @@ const CHECKS = {
     await page.evaluate(() => document.activeElement.blur());
     for (const k of ['ArrowUp', 'ArrowLeft', ...keys]) await page.press('#board', k);
     ok(await page.evaluate(() => self.__kahinLab.state.movesUsed) === 1, 'a move with the keyboard was not played');
+  },
+
+  // the README links to single tabs of the live page
+  async 'links into the page'(page, ok) {
+    const opens = async (query, level, tab, lang) => {
+      await page.goto(PAGE + query);
+      const at = await page.evaluate(() => [document.querySelector('#levels [aria-pressed=true] b').textContent, document.querySelector('#tabs [aria-selected=true]').id, document.documentElement.lang].join());
+      ok(at === `${level},tab-${tab},${lang}`, `${query} opens ${at}`);
+    };
+    await opens('?level=L25&tab=test&lang=tr', 'L25', 'test', 'tr');
+    ok(await page.evaluate(() => {
+      const on = document.querySelector('#levels [aria-pressed=true]').getBoundingClientRect(), box = document.querySelector('#levels').getBoundingClientRect();
+      return on.left >= box.left && on.right <= box.right;
+    }), 'the level of the link is out of sight');
+    await opens('?tab=edit', '★', 'edit', 'en');         // and the Turkish of the last link was for that visit only
+    await opens('?level=L99&tab=x&lang=de', 'L01', 'play', 'en');
   }
 };
 

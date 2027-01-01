@@ -4,18 +4,28 @@
 
 **Predicting how hard a match-3 level is before players see it, by letting AI agents play it first.**
 
+**🔗 Live demo:** https://yserhattemel.github.io/Kahin/ · Türkçe: [README.tr.md](README.tr.md)
+
 Kâhin ("the oracle") is a side project about game AI and level design.
 It pairs a match-3 puzzle game with a level-design tool: every level is played hundreds
-of times by playtesting agents of different strength, and their results are turned into
-a predicted pass rate for human players. Researchers at Tactile Games have shown that
-agent performance can estimate player completion rates in a commercial puzzle game
-([Kristensen et al., 2020](https://doi.org/10.1109/CoG47356.2020.9231581)).
+of times by playtesting agents of different strength, and their results show how hard the
+levels are compared with each other. The aim is to predict from them what share of human
+players will pass a level. That step needs player data, which has not been collected yet.
+Researchers at Tactile Games have shown that agent performance can estimate player completion
+rates in a commercial puzzle game ([Kristensen et al., 2020](https://doi.org/10.1109/CoG47356.2020.9231581)).
+
+**So far:** on 30 sample levels, a greedy agent that looks one move ahead puts the levels in
+almost the same order as a tree search that takes about 60 times as long (Spearman ρ = 0.92).
+Part of this agreement comes from the method; see the
+[first results](#first-results-agents-only-no-player-data-yet).
 
 This repository holds the engine-independent part: the rules, the agents, the batch
 runner and the analysis, plus a browser version of the human playtest for a pilot study.
 The Unity game comes next.
 
-![Kâhin Lab in a browser: the greedy agent plays level L05, a copy of the level gets a row of crates, the agents playtest it, and a tighter move limit turns it from easy to hard](docs/media/kahin-lab.gif)
+[![Kâhin Lab in a browser: the greedy agent plays level L05, a copy of the level gets a row of crates, the agents playtest it, and a tighter move limit turns it from easy to hard](docs/media/kahin-lab.gif)](https://yserhattemel.github.io/Kahin/)
+
+*Kâhin Lab, the live demo. Click the picture to open it.*
 
 ## What works (v0.4, January 2027)
 
@@ -33,7 +43,7 @@ The Unity game comes next.
   to be the strongest single predictor of player completion rate.
 - **30 sample levels** ([docs/LEVELS.md](docs/LEVELS.md)) with move limits calibrated on
   greedy play so that the set spans easy to hard.
-- **Kâhin Lab** (`web/dist/index.html`): a level-design tool in one HTML page. Play the
+- **Kâhin Lab** ([live](https://yserhattemel.github.io/Kahin/)): a level-design tool in one HTML page. Play the
   levels, paint your own, watch an agent play, and see how hard a level is next to the 30
   samples.
 - **Analysis** for the first research question: agent–agent agreement now; agent–player
@@ -83,22 +93,27 @@ games themselves are the same in both.
 
 ## Try it in a browser
 
-`web/dist/index.html` is Kâhin Lab, a single page:
+[Kâhin Lab](https://yserhattemel.github.io/Kahin/) has three tabs:
 
-- **Play** the sample levels or your own, or watch an agent play. On a fresh board this is
-  the very game that the batch runner counts.
-- **Edit:** paint a level, start from a copy of a sample, undo and redo, open and save level
-  files. The level stays in your browser.
-- **Playtest:** random, greedy, MCTS-50 and MCTS-200 play the level up to 500 times each, on
-  several processor cores. The page shows win rates with their 95% ranges, where the level
-  stands among the 30 samples, and which move limit would give a target win rate.
+- **[Play](https://yserhattemel.github.io/Kahin/?tab=play)** the sample levels or your own, or
+  watch an agent play. On a fresh board this is the very game that the batch runner counts.
+- **[Edit](https://yserhattemel.github.io/Kahin/?tab=edit):** paint a level, start from a copy of a
+  sample, undo and redo, open and save level files. The level stays in your browser.
+- **[Playtest](https://yserhattemel.github.io/Kahin/?level=L05&tab=test):** random, greedy,
+  MCTS-50 and MCTS-200 play the level up to 500 times each, on several processor cores. The
+  page shows win rates with their 95% ranges, where the level stands among the 30 samples, and
+  which move limit would give a target win rate.
 
 It uses a JavaScript port of the same rules, checked against the same golden files
-(`node web/test-golden.js`), so its games are those of the C# and Python runners.
+(`node web/test-golden.js`), so its games are those of the C# and Python runners. The page is
+the single file `web/dist/index.html`, which also opens from a copy of this repository. A link
+can name a level, a tab (`play`, `edit`, `test`) and a language (`en`, `tr`):
+`?level=L13&tab=test&lang=tr`.
 
 `web/dist/playtest.html` is the human playtest: a short study that a volunteer can play
-on a phone or a laptop. `node web/test-playtest.js` plays it through headlessly and
-exports the records; `python tools/aggregate_telemetry.py` turns records into pass rates.
+on a phone or a laptop. It is not part of the live demo, because the study has not started.
+`node web/test-playtest.js` plays it through headlessly and exports the records;
+`python python/tools/aggregate_telemetry.py` turns records into pass rates.
 
 ## Repository layout
 
@@ -151,6 +166,9 @@ npm install --no-save playwright
 node web/test-ui.js
 node web/test-playtest.js
 ```
+
+GitHub Actions runs the C#, Python and JavaScript tests on every push. When they pass on
+`main`, it publishes the live demo.
 
 **Adding a level:** draw it in the Lab, give it an id of its own, save the file into
 `levels/`, then bring the files made from the levels up to date:

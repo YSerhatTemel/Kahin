@@ -4,11 +4,21 @@
 
 **Bir match-3 bölümünün oyuncular için ne kadar zor olacağını, bölümü önce yapay oyunculara oynatarak tahmin etmek.**
 
+**🔗 Canlı demo:** https://yserhattemel.github.io/Kahin/?lang=tr · Ayrıntılar ve kaynaklar İngilizce: [README.md](README.md)
+
 Kâhin, oyun yapay zekâsı ve bölüm tasarımı üzerine bir yan proje. Bir match-3 bulmaca
 oyununu bir bölüm tasarım aracıyla birleştiriyor: her bölümü güçleri farklı yapay oyuncular
-yüzlerce kez oynuyor, sonuçlar da insan oyuncular için tahmini bir geçme oranına çevriliyor.
+yüzlerce kez oynuyor, sonuçlar da bölümlerin birbirine göre ne kadar zor olduğunu gösteriyor.
+Amaç, bu sonuçlardan bir bölümü insan oyuncuların ne kadarının geçeceğini tahmin etmek. Bunun
+için oyuncu verisi gerekiyor, o da henüz toplanmadı.
 
-İngilizce ayrıntılar ve kaynaklar: [README.md](README.md).
+**Şimdiye kadar:** 30 örnek bölümde, yalnızca bir hamle ileriye bakan greedy oyuncu bölümleri,
+yaklaşık 60 kat uzun süren bir ağaç aramasıyla (MCTS-200) neredeyse aynı sıraya diziyor
+(Spearman ρ = 0,92). Bu uyumun bir kısmı yöntemden geliyor.
+
+[![Tarayıcıda Kâhin Lab: greedy oyuncu L05 bölümünü oynuyor, bölümün kopyasına bir sıra kasa ekleniyor, yapay oyuncular onu deniyor ve daha sıkı bir hamle limiti bölümü kolaydan zora çeviriyor](docs/media/kahin-lab.gif)](https://yserhattemel.github.io/Kahin/?lang=tr)
+
+*Canlı demo, Kâhin Lab. Açmak için görsele tıkla.*
 
 ## İçinde ne var
 
@@ -20,13 +30,13 @@ yüzlerce kez oynuyor, sonuçlar da insan oyuncular için tahmini bir geçme ora
 - **Toplu koşucu ve analiz araçları:** Kristensen ve arkadaşlarının "en iyi %5 denemede
   kullanılan hamle" ölçütü dahil.
 - **30 örnek bölüm:** [docs/LEVELS.md](docs/LEVELS.md).
-- **Kâhin Lab:** tarayıcıda açılan tek sayfalık bölüm tasarım aracı. Bölümleri oyna ya da bir
-  yapay oyuncuyu izle; kendi bölümünü çiz, örnek bir bölümün kopyasından başla, geri al,
-  dosyaya kaydet; sonra yapay oyunculara oynatıp 30 örnek bölümün yanında nerede durduğunu ve
+- **[Kâhin Lab](https://yserhattemel.github.io/Kahin/?lang=tr):** tarayıcıda açılan tek sayfalık
+  bölüm tasarım aracı. Bölümleri oyna ya da bir yapay oyuncuyu izle; kendi bölümünü çiz,
+  örnek bir bölümün kopyasından başla, geri al, dosyaya kaydet; sonra yapay oyunculara oynatıp 30 örnek bölümün yanında nerede durduğunu ve
   hedeflediğin kazanma oranı için kaç hamle gerektiğini gör.
 - **İnsan oyun testi sayfası:** onay ekranlı, telefonda da çalışıyor; hiçbir yere veri
-  göndermiyor ([docs/TELEMETRY.md](docs/TELEMETRY.md)). Kayıtları Python'da birebir yeniden
-  oynanıyor.
+  göndermiyor ([docs/TELEMETRY.md](docs/TELEMETRY.md)). Çalışma başlamadığı için canlı
+  demoda yok. Kayıtları Python'da birebir yeniden oynanıyor.
 
 ## İlk sonuçlar (yalnızca yapay oyuncular)
 
