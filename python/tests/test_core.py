@@ -191,6 +191,42 @@ def test_snapshot_round_trip():
     assert st.snapshot() == text
 
 
+def random_board(rng):
+    """Any size up to 12 x 12 (the rules stop at 10 x 10), with obstacles, gaps, specials and
+    lines of three in places that play never reaches."""
+    w, h, colors = 1 + rng.next_int(12), 1 + rng.next_int(12), 4 + rng.next_int(3)
+    odd = ["##0", "..0", "B10", "S20", "**0"]
+    rows = []
+    for _ in range(h):
+        cells = []
+        for _ in range(w):
+            k = rng.next_int(24)
+            cells.append(odd[k] if k < 5 else f"{rng.next_int(colors)}{'hvb'[k - 5] if k < 8 else '-'}0")
+        rows.append(",".join(cells))
+    return GameState.from_snapshot("/".join(rows), colors, rng.next_u64(), 10, [GoalSpec("color", 0, 9999)])
+
+
+def test_scans_agree_with_the_rules():
+    rng = Rng(5)
+    for _ in range(1000):
+        st = random_board(rng)
+        board = st.snapshot()
+        expected = []
+        for i in range(st.n):
+            if i % st.w < st.w - 1 and st.is_valid_move(i, i + 1):
+                expected.append((i, i + 1))
+            if st.is_valid_move(i, i + st.w):
+                expected.append((i, i + st.w))
+        assert st.valid_moves() == expected, board
+        assert st.has_valid_move() == bool(expected), board
+        in_line = {i for i in range(st.n) if st._line_at(i)}
+        assert {i for g in st._find_groups() for i in g.cells} == in_line, board
+        assert st.has_any_match() == bool(in_line), board
+        if expected:
+            st.apply_move(*expected[rng.next_int(len(expected))])
+            assert st.status == STUCK or not st.has_any_match(), board
+
+
 # ------------------------------------------------------- level generation
 
 

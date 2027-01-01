@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Large or local experiment output
+results/*.log
+results/my-*
+results/cs-*
+
+# Page tests: screenshots, and Playwright
+web/shots/
+node_modules/

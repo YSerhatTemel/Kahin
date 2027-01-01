@@ -17,6 +17,32 @@ namespace Kahin.Agents
         Move ChooseMove(GameState state);
     }
 
+    /// <summary>
+    /// The board an agent simulates on. It is reused for every simulation, so searching does not
+    /// allocate; the state given to the agent is never changed.
+    /// </summary>
+    sealed class Simulation
+    {
+        readonly MoveResult result = new MoveResult();
+
+        public GameState State { get; private set; }
+
+        /// <summary>Copies the state and re-seeds the copy's generator.</summary>
+        public void Start(GameState from, ulong seed)
+        {
+            if (State == null || !State.SameShape(from)) State = from.Clone();
+            else State.CopyFrom(from);
+            State.Rng.State = seed;
+        }
+
+        /// <summary>The result is overwritten by the next call.</summary>
+        public MoveResult Play(Move move)
+        {
+            State.ApplyMove(move.A, move.B, result);
+            return result;
+        }
+    }
+
     /// <summary>Picks a valid move uniformly at random. Same choices as the Python version.</summary>
     public sealed class RandomAgent : IAgent
     {
@@ -47,6 +73,9 @@ namespace Kahin.Agents
     public sealed class GreedyAgent : IAgent
     {
         readonly Rng rng;
+        readonly Simulation sim = new Simulation();
+        readonly List<Move> moves = new List<Move>();
+        readonly List<Move> bestMoves = new List<Move>();
 
         public GreedyAgent(ulong seed)
         {
@@ -60,17 +89,16 @@ namespace Kahin.Agents
 
         public Move ChooseMove(GameState state)
         {
-            List<Move> moves = state.GetValidMoves();
+            state.GetValidMoves(moves);
             ulong detSeed = rng.NextU64();
             int[] before = state.GoalProgress();
             long best = long.MinValue;
-            var bestMoves = new List<Move>();
+            bestMoves.Clear();
             foreach (Move candidate in moves)
             {
-                GameState sim = state.Clone();
-                sim.Rng = new Rng(detSeed);
-                MoveResult res = sim.ApplyMove(candidate);
-                long s = Score(state.Goals, before, sim, res);
+                sim.Start(state, detSeed);
+                MoveResult res = sim.Play(candidate);
+                long s = Score(state.Goals, before, sim.State, res);
                 if (s > best)
                 {
                     best = s;
@@ -113,7 +141,8 @@ namespace Kahin.Agents
         {
             public readonly Move Move;
             public readonly Node Parent;
-            public readonly Dictionary<Move, Node> Children = new Dictionary<Move, Node>();
+            public Node FirstChild;
+            public Node NextSibling;
             public int Visits;
             public double Total;
 
@@ -129,6 +158,11 @@ namespace Kahin.Agents
         readonly int rolloutDepth;
         readonly double exploration;
         readonly string name;
+        readonly Simulation sim = new Simulation();
+        readonly List<Move> rootMoves = new List<Move>();
+        readonly List<Move> moves = new List<Move>();
+        readonly List<Move> untried = new List<Move>();
+        Node[] childOf = new Node[0]; // the current node's child per move, by Slot; empty between uses
 
         public MctsAgent(ulong seed, int iterations = 200, int rolloutDepth = 3, double exploration = 0.7)
         {
@@ -151,58 +185,79 @@ namespace Kahin.Agents
             return 0.6 * sim.ProgressFraction();
         }
 
+        /// <summary>A cell starts at most two moves: to the right and down.</summary>
+        static int Slot(Move move)
+        {
+            return 2 * move.A + (move.B == move.A + 1 ? 0 : 1);
+        }
+
+        void SetChildren(Node node, bool clear)
+        {
+            for (Node c = node.FirstChild; c != null; c = c.NextSibling) childOf[Slot(c.Move)] = clear ? null : c;
+        }
+
         public Move ChooseMove(GameState state)
         {
-            List<Move> rootMoves = state.GetValidMoves();
+            state.GetValidMoves(rootMoves);
             if (rootMoves.Count == 1) return rootMoves[0];
+            if (childOf.Length < 2 * state.N) childOf = new Node[2 * state.N];
             var root = new Node(default(Move), null);
-            var untried = new List<Move>();
             for (int it = 0; it < iterations; it++)
             {
-                GameState sim = state.Clone();
-                sim.Rng = new Rng(rng.NextU64());
+                sim.Start(state, rng.NextU64());
+                GameState board = sim.State;
                 Node node = root;
-                while (sim.Status == GameStatus.Playing)
+                while (board.Status == GameStatus.Playing)
                 {
-                    List<Move> avail = node == root ? rootMoves : sim.GetValidMoves();
+                    List<Move> avail = rootMoves;
+                    if (node != root)
+                    {
+                        avail = moves;
+                        board.GetValidMoves(avail);
+                    }
+                    SetChildren(node, false);
                     untried.Clear();
                     foreach (Move mv in avail)
                     {
-                        if (!node.Children.ContainsKey(mv)) untried.Add(mv);
+                        if (childOf[Slot(mv)] == null) untried.Add(mv);
                     }
-                    if (untried.Count > 0)
+                    Node next = null;
+                    bool expand = untried.Count > 0;
+                    if (expand)
                     {
-                        Move pick = untried[rng.NextInt(untried.Count)];
-                        var child = new Node(pick, node);
-                        node.Children[pick] = child;
-                        sim.ApplyMove(pick);
-                        node = child;
-                        break;
+                        next = new Node(untried[rng.NextInt(untried.Count)], node);
                     }
-                    double logN = Math.Log(node.Visits);
-                    double bestValue = -1.0;
-                    Node bestChild = null;
-                    foreach (Move mv in avail)
+                    else
                     {
-                        Node ch = node.Children[mv];
-                        double v = ch.Total / ch.Visits + exploration * Math.Sqrt(logN / ch.Visits);
-                        if (v > bestValue)
+                        double logN = Math.Log(node.Visits);
+                        double bestValue = -1.0;
+                        foreach (Move mv in avail)
                         {
-                            bestValue = v;
-                            bestChild = ch;
+                            Node ch = childOf[Slot(mv)];
+                            double v = ch.Total / ch.Visits + exploration * Math.Sqrt(logN / ch.Visits);
+                            if (v > bestValue)
+                            {
+                                bestValue = v;
+                                next = ch;
+                            }
                         }
                     }
-                    sim.ApplyMove(bestChild.Move);
-                    node = bestChild;
+                    SetChildren(node, true);
+                    if (expand)
+                    {
+                        next.NextSibling = node.FirstChild;
+                        node.FirstChild = next;
+                    }
+                    sim.Play(next.Move);
+                    node = next;
+                    if (expand) break;
                 }
-                int depth = 0;
-                while (sim.Status == GameStatus.Playing && depth < rolloutDepth)
+                for (int depth = 0; board.Status == GameStatus.Playing && depth < rolloutDepth; depth++)
                 {
-                    List<Move> ms = sim.GetValidMoves();
-                    sim.ApplyMove(ms[rng.NextInt(ms.Count)]);
-                    depth++;
+                    board.GetValidMoves(moves);
+                    sim.Play(moves[rng.NextInt(moves.Count)]);
                 }
-                double reward = RolloutReward(sim, state.MovesTotal);
+                double reward = RolloutReward(board, state.MovesTotal);
                 for (Node n = node; n != null; n = n.Parent)
                 {
                     n.Visits++;
@@ -210,12 +265,14 @@ namespace Kahin.Agents
                 }
             }
             Node best = null;
+            SetChildren(root, false);
             foreach (Move mv in rootMoves)
             {
-                Node ch;
-                if (!root.Children.TryGetValue(mv, out ch)) continue;
+                Node ch = childOf[Slot(mv)];
+                if (ch == null) continue;
                 if (best == null || ch.Visits > best.Visits || (ch.Visits == best.Visits && ch.Total > best.Total)) best = ch;
             }
+            SetChildren(root, true);
             return best.Move;
         }
     }

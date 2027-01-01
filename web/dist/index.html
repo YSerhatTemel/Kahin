@@ -14,7 +14,7 @@
    PICTURE: the live board in its aubergine tray, six gem shapes, crates, stones and ice
    COLOUR and TYPE: white page, aubergine tray, coral accent; Fredoka for titles, Inter for text
    LAYOUT: board on the left (top on phones), a tabbed panel for Play, Edit and Playtest */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--ok:light-dark(#1d7f4e,#5fd39a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--quiet:light-dark(#958aa1,#7f738b);--ok:light-dark(#1d7f4e,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -59,6 +59,7 @@ header p{margin:4px 0 0;color:var(--muted);max-width:62ch}
 main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:4px max(4vw,16px) 40px;max-width:1240px;margin:0 auto;align-items:start}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative}
+@media(min-width:861px) and (min-height:780px){.stage{position:sticky;top:16px}} /* the board stays in view next to a long panel */
 .tray{background:var(--tray);border-radius:22px;padding:clamp(8px,1.6vw,16px);box-shadow:0 18px 40px -18px rgba(44,32,55,.55),inset 0 1px 0 rgba(255,255,255,.08)}
 .hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:#f3edf7;padding:2px 4px 12px}
 .moves{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:74px;height:64px;border-radius:16px;background:rgba(255,255,255,.08)}
@@ -95,6 +96,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
 .banner p{margin:0 0 14px;color:var(--muted)}
 .btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:600;background:var(--accent);color:#fff}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:40px;padding:6px 12px;font-size:14px}
 .btn:disabled{opacity:.5;cursor:default}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
@@ -123,6 +125,12 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
   .pane.on{display:block}
   .pane h3{font-size:20px;margin:0 0 8px}
   .pane p{margin:0 0 12px}
+  .pane .split{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+  .head h3{margin:0}
+  .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin:0 0 8px}
+  .two label{font-size:13px;color:var(--muted)}
+  input[type=text]{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px;min-height:44px;font-size:16px}
   .field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
   .field:last-child{border-bottom:0}
   .stepper{display:flex;align-items:center;gap:4px}
@@ -153,22 +161,38 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
   .bars{display:flex;flex-direction:column;gap:8px;margin:10px 0}
   .bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px}
   .bar .track{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
-  .bar .track i{display:block;height:100%;border-radius:7px}
+  .bar .track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--quiet)}
+  .bar.ref .track i{background:var(--accent)}
   .bar output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-  .hist{position:relative;height:150px;margin:6px 0 4px}
-  .hist svg{position:absolute;inset:0;width:100%;height:100%}
+  .chart{position:relative;margin:6px 0 4px}
+  .chart svg{display:block;width:100%;height:150px;overflow:visible;font-size:11px}
+  .chart svg:focus-visible{outline-offset:4px;border-radius:6px}
+  .chart text{fill:var(--muted)}
+  .chart text.strong{fill:var(--ink);font-size:13px;font-weight:600}
+  .chart .axis{stroke:var(--line)}
+  .chart .limit{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+  .chart .quiet{fill:var(--quiet)}
+  .chart .ours{fill:var(--accent)}
+  .chart circle{stroke:var(--card);stroke-width:2}
+  .chart .range{stroke:var(--accent);stroke-width:2;stroke-linecap:round;opacity:.55}
+  .chart .on{stroke:var(--ink)}
+  .tip{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--ink);color:var(--bg);border-radius:8px;padding:5px 9px;font-size:13px;line-height:1.3;white-space:nowrap}
+  .tip b{display:block}
+  tr.ours td{font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,transparent)}
   table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
   th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
-  th:first-child,td:first-child{text-align:left}
+  th:first-child,td:first-child{text-align:left;white-space:nowrap}
+  details{margin:10px 0 0}
+  summary{cursor:pointer;font-weight:600;min-height:32px}
   </style>
   <section class="panel" aria-label="Tools">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-play" aria-selected="true" data-t="tabPlay">Play</button>
-      <button role="tab" id="tab-edit" aria-selected="false" data-t="tabEdit">Edit</button>
-      <button role="tab" id="tab-test" aria-selected="false" data-t="tabTest">Playtest</button>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" id="tab-play" aria-controls="pane-play" aria-selected="true" data-t="tabPlay">Play</button>
+      <button role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1" data-t="tabEdit">Edit</button>
+      <button role="tab" id="tab-test" aria-controls="pane-test" aria-selected="false" tabindex="-1" data-t="tabTest">Playtest</button>
     </div>
 
-    <div class="pane on" id="pane-play">
+    <div class="pane on" id="pane-play" role="tabpanel" aria-labelledby="tab-play">
       <h3 id="lv-name"></h3>
       <p class="small" id="lv-desc"></p>
       <p data-t="playHelp">Swap two neighbouring gems to line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Swap a special to fire it; swap two specials to combine them.</p>
@@ -176,13 +200,23 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
         <button class="btn" id="hint" data-t="hint">Hint</button>
         <button class="btn alt" id="restart" data-t="restart">Restart</button>
         <button class="btn alt" id="newboard" data-t="newBoard">New board</button>
+        <button class="btn alt" id="editcopy">Edit a copy</button>
       </div>
-      <p class="msg" id="play-msg"></p>
-      <p class="small"><span data-t="seed">Seed</span> <span id="seed"></span></p>
+      <p class="msg" id="play-msg" role="status"></p>
+      <h3 class="split" data-t="watchTitle">Watch an agent</h3>
+      <p class="small" data-t="watchHelp">The agent plays this board move by move. On a fresh board you see the very game that the batch test counts.</p>
+      <div class="row">
+        <select id="watch-agent" data-l="watchAgent"><option value="random">Random</option><option value="greedy" selected>Greedy</option><option value="mcts50">MCTS-50</option><option value="mcts200">MCTS-200</option></select>
+        <button class="btn alt" id="watch">Watch</button>
+      </div>
+      <p class="small" style="margin-top:14px"><span data-t="seed">Seed</span> <span id="seed"></span></p>
     </div>
 
-    <div class="pane" id="pane-edit">
-      <h3 data-t="editTitle">Your level</h3>
+    <div class="pane" id="pane-edit" role="tabpanel" aria-labelledby="tab-edit">
+      <div class="head">
+        <h3 data-t="editTitle">Your level</h3>
+        <div class="row"><button class="btn alt sm" id="undo" data-t="undo" aria-keyshortcuts="Control+Z" disabled>Undo</button><button class="btn alt sm" id="redo" data-t="redo" aria-keyshortcuts="Control+Y" disabled>Redo</button></div>
+      </div>
       <p class="small" data-t="editHelp">Pick a tool and paint on the board. Your level is saved in this browser.</p>
       <div class="tools" id="tools"></div>
       <div class="field"><span data-t="width">Width</span><div class="stepper" data-k="width"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div></div>
@@ -201,35 +235,44 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
         <label class="check"><input type="checkbox" id="g-stone"><span data-t="goalStone">Break all stones</span></label>
         <label class="check"><input type="checkbox" id="g-ice"><span data-t="goalIce">Clear all ice</span></label>
       </div>
-      <p class="msg" id="edit-msg"></p>
+      <p class="msg" id="edit-msg" role="status"></p>
       <div class="row" style="margin:6px 0 14px">
         <button class="btn" id="playmine" data-t="playMine">Play it</button>
         <button class="btn alt" id="testmine" data-t="testMine">Playtest it</button>
         <button class="btn alt" id="clearmine" data-t="clearMine">Start over</button>
       </div>
       <h3 data-t="jsonTitle">Level file</h3>
-      <p class="small" data-t="jsonHelp">The same JSON the C# core, the runner and Unity read. Paste a level here to load it.</p>
+      <p class="small" data-t="jsonHelp">The same JSON the C# core, the runner and Unity read. Save it into the levels folder, or paste a level here to load it.</p>
+      <div class="two">
+        <label><span data-t="levelName">Name</span><input type="text" id="m-name" maxlength="60" autocomplete="off"></label>
+        <label><span data-t="levelId">Id</span><input type="text" id="m-id" maxlength="24" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <p class="small" data-t="idHelp">The id picks the starting boards: with the same id, the C# and Python runners play the same boards.</p>
       <textarea id="json" spellcheck="false" aria-label="Level JSON"></textarea>
       <div class="row" style="margin-top:8px">
+        <button class="btn alt" id="savefile" data-t="saveFile">Save file</button>
+        <button class="btn alt" id="openfile" data-t="openFile">Open file</button>
         <button class="btn alt" id="copy" data-t="copy">Copy</button>
         <button class="btn alt" id="load" data-t="load">Load pasted level</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
       </div>
     </div>
 
-    <div class="pane" id="pane-test">
+    <div class="pane" id="pane-test" role="tabpanel" aria-labelledby="tab-test">
       <h3 data-t="testTitle">Let the agents play</h3>
-      <p class="small" data-t="testHelp">Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans with 50 simulations per move.</p>
+      <p class="small" data-t="testHelp">Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans ahead with 50 or 200 simulated games per move.</p>
       <label class="check"><input type="checkbox" id="a-random" checked><span>Random</span></label>
       <label class="check"><input type="checkbox" id="a-greedy" checked><span>Greedy</span></label>
-      <label class="check"><input type="checkbox" id="a-mcts"><span data-t="mctsLabel">MCTS-50 (slower)</span></label>
+      <label class="check"><input type="checkbox" id="a-mcts50"><span>MCTS-50</span></label>
+      <label class="check"><input type="checkbox" id="a-mcts200"><span data-t="mcts200Label">MCTS-200 (strongest, takes longest)</span></label>
       <div class="row" style="margin-top:6px">
-        <select id="runs" aria-label="Runs"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select>
+        <select id="runs" data-l="runsLabel"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option><option value="500">500</option></select>
         <span class="small" data-t="runsLabel">games per agent</span>
         <button class="btn" id="run" data-t="run">Run playtest</button>
         <button class="btn alt" id="stop" data-t="stop" disabled>Stop</button>
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
-      <p class="small" id="prog-text"></p>
+      <p class="small" id="prog-text" role="status"></p>
       <div id="results"></div>
     </div>
   </section>
@@ -271,20 +314,45 @@ footer p{margin:0 0 6px;max-width:80ch}
 
   const MASK = (1n << 64n) - 1n;
 
+  // High 32 bits of the unsigned product of two 32-bit numbers.
+  function mulHigh(a, b) {
+    const a0 = a & 0xFFFF, a1 = a >>> 16, b0 = b & 0xFFFF, b1 = b >>> 16;
+    const m = (Math.imul(a1, b0) + (Math.imul(a0, b0) >>> 16)) | 0;
+    const k = (Math.imul(a0, b1) + (m & 0xFFFF)) | 0;
+    return (Math.imul(a1, b1) + (m >>> 16) + (k >>> 16)) | 0;
+  }
+
+  // SplitMix64 (RULES.md §2). The 64-bit state is kept as two 32-bit halves: the same numbers as
+  // with BigInt, without making several BigInts for every tile that falls in.
   class Rng {
-    constructor(seed) { this.state = BigInt.asUintN(64, BigInt(seed)); }
-    nextU64() {
-      this.state = (this.state + 0x9E3779B97F4A7C15n) & MASK;
-      let z = this.state;
-      z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
-      z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & MASK;
-      return z ^ (z >> 31n);
+    constructor(seed) { this.hi = 0; this.lo = 0; this.outHi = 0; this.outLo = 0; this.state = seed; }
+    get state() { return BigInt(this.hi >>> 0) << 32n | BigInt(this.lo >>> 0); }
+    set state(seed) {
+      const s = BigInt.asUintN(64, BigInt(seed));
+      this.hi = Number(s >> 32n) | 0; this.lo = Number(s & 0xFFFFFFFFn) | 0;
     }
+    _next() {
+      const lo = (this.lo + 0x7F4A7C15) | 0;                                   // state += 0x9E3779B97F4A7C15
+      const hi = (this.hi + (0x9E3779B9 | 0) + ((lo >>> 0) < 0x7F4A7C15 ? 1 : 0)) | 0;
+      this.lo = lo; this.hi = hi;
+      let a = lo ^ (lo >>> 30 | hi << 2), b = hi ^ hi >>> 30;                  // z ^ (z >> 30)
+      let h = (mulHigh(a, 0x1CE4E5B9) + Math.imul(a, 0xBF58476D) + Math.imul(b, 0x1CE4E5B9)) | 0;
+      let l = Math.imul(a, 0x1CE4E5B9);                                        // * 0xBF58476D1CE4E5B9
+      a = l ^ (l >>> 27 | h << 5); b = h ^ h >>> 27;                           // z ^ (z >> 27)
+      h = (mulHigh(a, 0x133111EB) + Math.imul(a, 0x94D049BB) + Math.imul(b, 0x133111EB)) | 0;
+      l = Math.imul(a, 0x133111EB);                                            // * 0x94D049BB133111EB
+      this.outHi = h ^ h >>> 31; this.outLo = l ^ (l >>> 31 | h << 1);         // z ^ (z >> 31)
+    }
+    nextU64() { this._next(); return BigInt(this.outHi >>> 0) << 32n | BigInt(this.outLo >>> 0); }
     nextInt(n) {
       if (n <= 0) throw new Error('n must be positive');
-      return Number((this.nextU64() >> 32n) % BigInt(n));
+      this._next();
+      return (this.outHi >>> 0) % n;
     }
-    clone() { const r = new Rng(0); r.state = this.state; return r; }
+    copyFrom(r) { this.hi = r.hi; this.lo = r.lo; }
+    // the same as this.state = r.nextU64()
+    seedFrom(r) { r._next(); this.hi = r.outHi; this.lo = r.outLo; }
+    clone() { const r = new Rng(0); r.copyFrom(this); return r; }
   }
 
   function fnv1a64(text) {
@@ -306,7 +374,55 @@ footer p{margin:0 0 6px;max-width:80ch}
   const PLAYING = 0, WON = 1, LOST = 2, STUCK = 3;
   const STATUS_NAMES = ['playing', 'won', 'lost', 'stuck'];
   const SPECIAL_CHARS = '-hvb';
-  const isRocket = s => s === ROCKET_H || s === ROCKET_V;
+
+  // -------------------------------------------------------------- packed rows
+  // Agents spend most of their time looking for valid moves and matches, so those scans compare a
+  // whole row of cells at once. A row is two numbers, one for colors 0-2 and one for colors 3-5,
+  // with 3 bits per cell; a bit is set when the cell has that match color. Shifting by 3 bits moves
+  // a row by one cell, "&" keeps the cells where both rows have the same color. _validPair and
+  // _lineAt are the plain form of the same rule (RULES.md §5).
+  const MAX_PACKED = 10;        // 10 cells * 3 bits: the largest board of RULES.md §1
+  const CELL_ONES = 0x9249249;  // the lowest bit of each of the 10 cells
+  const cellsWithAny = row => (row | row >>> 1 | row >>> 2) & CELL_ONES;
+  const allBits = cells => (cells << 3) - cells;
+  // for every cell, the colors that two of its neighbours in the row already line up
+  const lineInRow = r => (r << 3 & r << 6) | (r >>> 3 & r >>> 6) | (r << 3 & r >>> 3);
+
+  // The cells of row r whose swap with the right neighbour makes a line: each tile needs a line in
+  // its new cell, without the cell it came from. Two tiles of the same color do not count.
+  // full has all bits of the cells that hold a tile with a color.
+  function swapsRight(rows, r, full) {
+    const here = rows[r], right = here >>> 3, up = rows[r - 1], below = rows[r + 1];
+    const column = (up & rows[r - 2]) | (below & rows[r + 2]) | (up & below);
+    const intoHere = ((here << 3 & here << 6) | column) & full;
+    const intoRight = (((right & here >>> 6) | column) & full) >>> 3;
+    return (right & ~here & intoHere) | (here & ~right & intoRight);
+  }
+  // the same for the neighbour below
+  function swapsDown(rows, r, full, fullBelow) {
+    const here = rows[r], below = rows[r + 1];
+    const intoHere = (lineInRow(here) | (rows[r - 1] & rows[r - 2])) & full;
+    const intoBelow = (lineInRow(below) | (rows[r + 2] & rows[r + 3])) & fullBelow;
+    return (below & ~here & intoHere) | (here & ~below & intoBelow);
+  }
+
+  // Working memory for scans and moves, shared by all states: nothing in it has to outlive a call.
+  let work = null;
+  function workFor(st) {
+    if (work && work.n >= st.n && work.h >= st.h) return work;
+    const n = Math.max(st.n, 100), h = Math.max(st.h, 10);
+    const list = (len, make) => Array.from({ length: len }, make);
+    work = {
+      n, h,
+      low: new Int32Array(h + 5), high: new Int32Array(h + 5), specials: new Int32Array(h + 1), // board row y is [y + 2]; specials [y]
+      runs: list(Math.floor(2 * n / 3) + 1, () => ({ horizontal: false, line: 0, from: 0, length: 0, parent: 0 })),
+      groups: list(Math.floor(n / 3) + 1, () => ({ first: 0, count: 0, inter: -1, color: 0, special: NONE, anchor: -1 })),
+      groupCells: new Int32Array(n),
+      hit: new Uint8Array(n), hits: new Int32Array(n), hitCount: 0,                 // cells hit in this wave: marks and list
+      triggered: new Uint8Array(n), queue: new Int32Array(n), queueCount: 0         // specials that fire, first in first out
+    };
+    return work;
+  }
 
   function validateLevel(d) {
     const id = d.id || '?';
@@ -325,11 +441,12 @@ footer p{margin:0 0 6px;max-width:80ch}
   class GameState {
     constructor(w, h, numColors, rng) {
       this.w = w; this.h = h; this.n = w * h; this.numColors = numColors; this.rng = rng;
-      this.kind = new Int8Array(this.n);
-      this.color = new Int8Array(this.n).fill(-1);
-      this.special = new Int8Array(this.n);
-      this.hp = new Int8Array(this.n);
-      this.ice = new Int8Array(this.n);
+      const n = this.n, cells = this.cells = new Int8Array(5 * n); // one block, so that a copy is one call
+      this.kind = cells.subarray(0, n);
+      this.color = cells.subarray(n, 2 * n).fill(-1);
+      this.special = cells.subarray(2 * n, 3 * n);
+      this.hp = cells.subarray(3 * n, 4 * n);
+      this.ice = cells.subarray(4 * n, 5 * n);
       this.goals = [];
       this.movesTotal = 0; this.movesLeft = 0; this.movesUsed = 0; this.status = PLAYING;
       this.cleared = [0, 0, 0, 0, 0, 0];
@@ -405,13 +522,24 @@ footer p{margin:0 0 6px;max-width:80ch}
     }
 
     clone() {
-      const st = Object.create(GameState.prototype);
-      Object.assign(st, this);
-      st.rng = this.rng.clone();
-      st.kind = this.kind.slice(); st.color = this.color.slice(); st.special = this.special.slice();
-      st.hp = this.hp.slice(); st.ice = this.ice.slice(); st.cleared = this.cleared.slice();
-      st.waveListener = null;
+      const st = new GameState(this.w, this.h, this.numColors, new Rng(0));
+      st.copyFrom(this);
       return st;
+    }
+    sameShape(o) { return this.w === o.w && this.h === o.h && this.numColors === o.numColors; }
+    // Like clone, but into this state, which must have the same shape: agents reuse one board for
+    // all their simulations. The listener stays.
+    copyFrom(o) {
+      if (!this.sameShape(o)) throw new Error('the boards differ in size or number of colors');
+      this.rng.copyFrom(o.rng);
+      this.cells.set(o.cells);
+      this.goals = o.goals; // never changes after setup
+      this.movesTotal = o.movesTotal; this.movesLeft = o.movesLeft; this.movesUsed = o.movesUsed; this.status = o.status;
+      for (let c = 0; c < 6; c++) this.cleared[c] = o.cleared[c];
+      this.boxesDestroyed = o.boxesDestroyed; this.stonesDestroyed = o.stonesDestroyed; this.iceCleared = o.iceCleared;
+      this.totalWaves = o.totalWaves; this.totalTilesCleared = o.totalTilesCleared;
+      this.totalSpecialsCreated = o.totalSpecialsCreated; this.totalSpecialsTriggered = o.totalSpecialsTriggered;
+      this.shuffles = o.shuffles;
     }
 
     // ---------------------------------------------------------------- goals
@@ -423,34 +551,83 @@ footer p{margin:0 0 6px;max-width:80ch}
       return this.iceCleared;
     }
     goalProgress() { return this.goals.map((_, k) => this.progress(k)); }
-    goalsDone() { return this.goals.every((g, k) => this.progress(k) >= g.target); }
+    goalsDone() {
+      for (let k = 0; k < this.goals.length; k++) if (this.progress(k) < this.goals[k].target) return false;
+      return true;
+    }
     progressFraction() {
       let t = 0;
-      this.goals.forEach((g, k) => { t += Math.min(this.progress(k), g.target) / g.target; });
+      for (let k = 0; k < this.goals.length; k++) t += Math.min(this.progress(k), this.goals[k].target) / this.goals[k].target;
       return t / this.goals.length;
     }
 
     // ---------------------------------------------------------------- moves
+    // A move as one number: 2 * cell for the swap with the right neighbour, + 1 for the one below.
+    _moveOf(slot) { const a = slot >> 1; return [a, a + (slot & 1 ? this.w : 1)]; }
     validMoves() {
-      const out = [], w = this.w, n = this.n;
-      for (let i = 0; i < n; i++) {
-        if (this.kind[i] !== TILE) continue;
-        if (i % w !== w - 1 && this._validPair(i, i + 1)) out.push([i, i + 1]);
-        if (i + w < n && this._validPair(i, i + w)) out.push([i, i + w]);
-      }
-      return out;
+      const slots = [];
+      this._moveSlots(slots);
+      return slots.map(s => this._moveOf(s));
     }
-    hasValidMove() {
+    hasValidMove() { return this._moveSlots(null) > 0; }
+    // Puts the valid moves into out, in the order of RULES.md §5, and returns how many there are.
+    // With out null it stops at the first.
+    _moveSlots(out) {
+      if (this._canPack()) { this._packRows(); return this._scanMoves(out); }
       const w = this.w, n = this.n;
+      let count = 0;
       for (let i = 0; i < n; i++) {
-        if (this.kind[i] !== TILE) continue;
-        if (i % w !== w - 1 && this._validPair(i, i + 1)) return true;
-        if (i + w < n && this._validPair(i, i + w)) return true;
+        if (i % w !== w - 1 && this._validPair(i, i + 1)) { if (!out) return 1; out[count++] = 2 * i; }
+        if (i + w < n && this._validPair(i, i + w)) { if (!out) return 1; out[count++] = 2 * i + 1; }
       }
-      return false;
+      if (out) out.length = count;
+      return count;
+    }
+    _canPack() { return this.w <= MAX_PACKED && this.h <= MAX_PACKED && this.numColors <= 6; }
+    _packRows() {
+      const { low, high, specials } = workFor(this), color = this.color, special = this.special, h = this.h, rowBits = 3 * this.w;
+      let i = 0;
+      for (let y = 0; y < h; y++) {
+        let a = 0, b = 0, s = 0;
+        for (let shift = 0; shift < rowBits; shift += 3, i++) {
+          const bit = 1 << color[i] & 63;                // no bit for color -1; no branch, colors are hard to predict
+          a |= (bit & 7) << shift;
+          b |= (bit >> 3) << shift;
+          if (special[i] !== NONE) s |= 1 << shift;
+        }
+        low[y + 2] = a; high[y + 2] = b; specials[y] = s;
+      }
+      for (let y = h; y < h + 3; y++) { low[y + 2] = 0; high[y + 2] = 0; }
+      specials[h] = 0;
+    }
+    _scanMoves(out) {           // needs _packRows first
+      const { low, high, specials } = work, w = this.w, h = this.h;
+      let count = 0, cells = cellsWithAny(low[2] | high[2]);
+      for (let y = 0; y < h; y++) {
+        const r = y + 2, cellsBelow = cellsWithAny(low[r + 1] | high[r + 1]);
+        const full = allBits(cells), fullBelow = allBits(cellsBelow);
+        let right = cellsWithAny(swapsRight(low, r, full) | swapsRight(high, r, full));
+        let down = cellsWithAny(swapsDown(low, r, full, fullBelow) | swapsDown(high, r, full, fullBelow));
+        const s = specials[y], sBelow = specials[y + 1];
+        if ((s | sBelow) !== 0) {                        // a special tile can be swapped with any tile
+          const tiles = cells | s;                       // color bombs have no color
+          right |= (s | s >>> 3) & tiles & tiles >>> 3;
+          down |= (s | sBelow) & tiles & (cellsBelow | sBelow);
+        }
+        if ((right | down) !== 0) {
+          if (!out) return 1;
+          for (let slot = 2 * y * w; (right | down) !== 0; slot += 2, right >>>= 3, down >>>= 3) {
+            if (right & 1) out[count++] = slot;
+            if (down & 1) out[count++] = slot + 1;
+          }
+        }
+        cells = cellsBelow;
+      }
+      if (out) out.length = count;
+      return count;
     }
     isValidMove(a, b) {
-      if (a > b) [a, b] = [b, a];
+      if (a > b) { const t = a; a = b; b = t; }
       if (a < 0 || b >= this.n) return false;
       const adjacent = (b === a + 1 && a % this.w !== this.w - 1) || b === a + this.w;
       return adjacent && this._validPair(a, b);
@@ -493,124 +670,154 @@ footer p{margin:0 0 6px;max-width:80ch}
 
     applyMove(a, b) {
       if (this.status !== PLAYING) throw new Error('the level is over');
-      if (a > b) [a, b] = [b, a];
+      if (a > b) { const t = a; a = b; b = t; }
       if (!this.isValidMove(a, b)) throw new Error('invalid move (' + a + ', ' + b + ')');
       const res = { waves: 0, tilesCleared: 0, obstacleHits: 0, specialsCreated: 0, specialsTriggered: 0 };
       this.movesLeft--; this.movesUsed++;
       if (this.special[a] !== NONE || this.special[b] !== NONE) {
         this._activation(a, b, res);
-        this._cascade(null, res);
+        this._cascade(-1, -1, res);
       } else {
         const t = this.color[a]; this.color[a] = this.color[b]; this.color[b] = t;
-        this._cascade([a, b], res);
+        this._cascade(a, b, res);
       }
       this.totalWaves += res.waves; this.totalTilesCleared += res.tilesCleared;
       this.totalSpecialsCreated += res.specialsCreated; this.totalSpecialsTriggered += res.specialsTriggered;
       if (this.goalsDone()) this.status = WON;
       else if (this.movesLeft <= 0) this.status = LOST;
-      else this._ensurePlayable();
+      else if (!this._canPack() || !this._scanMoves(null)) this._ensurePlayable(); // still packed from the last _findGroups
       return res;
     }
 
     // ----------------------------------------------------------- resolution
-    _cascade(swap, res) {
-      let first = true;
+    _cascade(swapA, swapB, res) {
       for (;;) {
         const groups = this._findGroups();
-        if (!groups.length) return;
-        this._wave(groups, first ? swap : null, res);
-        first = false;
+        if (!groups) return;
+        this._wave(groups, swapA, swapB, res);
+        swapA = swapB = -1;                              // the swapped cells only count in the first wave
         if (res.waves > 1000) throw new Error('cascade did not settle');
       }
     }
 
+    // Fills work.groups, ordered by their smallest cell, and returns how many there are. The cells of
+    // a group are groupCells[first .. first + count), ascending.
     _findGroups() {
-      const w = this.w, h = this.h, color = this.color, runs = [];
-      for (let y = 0; y < h; y++) {
-        const base = y * w;
-        let x = 0;
-        while (x < w) {
-          const c = color[base + x];
-          if (c < 0) { x++; continue; }
-          let x2 = x + 1;
-          while (x2 < w && color[base + x2] === c) x2++;
-          if (x2 - x >= 3) { const cells = []; for (let k = x; k < x2; k++) cells.push(base + k); runs.push({ cells, horizontal: true }); }
-          x = x2;
+      const w = this.w, h = this.h, W = workFor(this), { runs, groups, groupCells: cells, low, high } = W, packed = this._canPack();
+      let rowsWithRun = 0, columnsWithRun = 0;
+      if (packed) {
+        this._packRows();
+        for (let r = 2; r < h + 2; r++) {
+          const a = low[r], b = high[r];
+          if ((a & a >>> 3 & a >>> 6 | b & b >>> 3 & b >>> 6) !== 0) rowsWithRun |= 1 << r - 2;
+          columnsWithRun |= a & low[r + 1] & low[r + 2] | b & high[r + 1] & high[r + 2];
+        }
+        if (!rowsWithRun && !columnsWithRun) return 0;   // every cascade ends here
+      }
+      let nRuns = 0;
+      for (let y = 0; y < h; y++) if (!packed || rowsWithRun >>> y & 1) nRuns = this._addRuns(nRuns, true, y);
+      const firstVertical = nRuns;
+      for (let x = 0; x < w; x++) if (!packed || columnsWithRun >>> 3 * x & 7) nRuns = this._addRuns(nRuns, false, x);
+
+      const find = r => { while (runs[r].parent !== r) { runs[r].parent = runs[runs[r].parent].parent; r = runs[r].parent; } return r; };
+      for (let k = firstVertical; k < nRuns; k++) {      // only a horizontal and a vertical run can share a cell
+        for (let j = 0; j < firstVertical; j++) {
+          const v = runs[k], u = runs[j];
+          if (v.line < u.from || v.line >= u.from + u.length || u.line < v.from || u.line >= v.from + v.length) continue;
+          const ra = find(j), rb = find(k);
+          if (ra !== rb) runs[Math.max(ra, rb)].parent = Math.min(ra, rb);
         }
       }
-      for (let x = 0; x < w; x++) {
-        let y = 0;
-        while (y < h) {
-          const c = color[y * w + x];
-          if (c < 0) { y++; continue; }
-          let y2 = y + 1;
-          while (y2 < h && color[y2 * w + x] === c) y2++;
-          if (y2 - y >= 3) { const cells = []; for (let k = y; k < y2; k++) cells.push(k * w + x); runs.push({ cells, horizontal: false }); }
-          y = y2;
+
+      let used = 0, nGroups = 0;
+      for (let id = 0; id < nRuns; id++) {
+        if (runs[id].parent !== id) continue;
+        const g = groups[nGroups], first = used;
+        let inter = -1, hasH = false, hasV = false, maxLen = 0, fourHorizontal = false;
+        for (let r = id; r < nRuns; r++) {
+          if (find(r) !== id) continue;
+          const { horizontal, line, from, length } = runs[r];
+          for (let j = from; j < from + length; j++) {
+            const cell = horizontal ? line * w + j : j * w + line;
+            let at = used;
+            while (at > first && cells[at - 1] > cell) at--;
+            if (at > first && cells[at - 1] === cell) {  // already there: two runs cross here
+              if (inter < 0 || cell < inter) inter = cell;
+              continue;
+            }
+            for (let m = used; m > at; m--) cells[m] = cells[m - 1];
+            cells[at] = cell;
+            used++;
+          }
+          if (horizontal) hasH = true; else hasV = true;
+          if (length > maxLen) maxLen = length;
+          if (length === 4) fourHorizontal = horizontal;
         }
+        g.first = first; g.count = used - first; g.inter = inter; g.color = this.color[cells[first]];
+        g.special = maxLen >= 5 ? COLOR_BOMB : hasH && hasV ? BOMB : maxLen === 4 ? (fourHorizontal ? ROCKET_V : ROCKET_H) : NONE;
+        let slot = nGroups++;
+        for (; slot > 0 && cells[groups[slot - 1].first] > cells[first]; slot--) groups[slot] = groups[slot - 1];
+        groups[slot] = g;
       }
-      if (!runs.length) return [];
-      const parent = runs.map((_, i) => i);
-      const find = r => { while (parent[r] !== r) { parent[r] = parent[parent[r]]; r = parent[r]; } return r; };
-      const owner = new Int32Array(this.n).fill(-1);
-      runs.forEach((run, r) => {
-        for (const c of run.cells) {
-          const o = owner[c];
-          if (o < 0) owner[c] = r;
-          else { const ra = find(o), rb = find(r); if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb); }
-        }
-      });
-      const byRoot = new Map();
-      runs.forEach((_, r) => { const root = find(r); if (!byRoot.has(root)) byRoot.set(root, []); byRoot.get(root).push(r); });
-      const groups = [];
-      for (const ids of byRoot.values()) {
-        const set = new Set(), hset = new Set(), vset = new Set();
-        const g = { hasH: false, hasV: false, maxLen: 0, fourHorizontal: false };
-        for (const r of ids) {
-          const run = runs[r];
-          for (const c of run.cells) { set.add(c); (run.horizontal ? hset : vset).add(c); }
-          if (run.horizontal) g.hasH = true; else g.hasV = true;
-          if (run.cells.length > g.maxLen) g.maxLen = run.cells.length;
-          if (run.cells.length === 4) g.fourHorizontal = run.horizontal;
-        }
-        g.cells = [...set].sort((p, q) => p - q);
-        g.cellSet = set;
-        g.inter = [...hset].filter(c => vset.has(c)).sort((p, q) => p - q);
-        g.color = color[g.cells[0]];
-        groups.push(g);
-      }
-      groups.sort((p, q) => p.cells[0] - q.cells[0]);
-      return groups;
+      return nGroups;
     }
 
-    static _specialFor(g) {
-      if (g.maxLen >= 5) return COLOR_BOMB;
-      if (g.hasH && g.hasV) return BOMB;
-      if (g.maxLen === 4) return g.fourHorizontal ? ROCKET_V : ROCKET_H;
-      return NONE;
-    }
-
-    _anchor(g, special, swap) {
-      if (swap) for (const s of swap) if (g.cellSet.has(s)) return s;
-      if (special === BOMB) return g.inter[0];
-      const w = this.w;
-      let best = g.cells[0], by = Math.floor(best / w), bx = best % w;
-      for (const c of g.cells) {
-        const y = Math.floor(c / w), x = c % w;
-        if (y > by || (y === by && x < bx)) { best = c; by = y; bx = x; }
+    // Adds the runs of one row or column and returns the new number of runs.
+    _addRuns(count, horizontal, line) {
+      const color = this.color, runs = work.runs, w = this.w;
+      const start = horizontal ? line * w : line, step = horizontal ? 1 : w, length = horizontal ? w : this.h;
+      let from = 0;
+      while (from < length) {
+        const c = color[start + from * step];
+        let to = from + 1;
+        while (to < length && color[start + to * step] === c) to++;
+        if (c >= 0 && to - from >= 3) {
+          const run = runs[count];
+          run.horizontal = horizontal; run.line = line; run.from = from; run.length = to - from; run.parent = count++;
+        }
+        from = to;
       }
-      return best;
+      return count;
     }
 
-    _hit(i, ctx) {
-      if (this.kind[i] === VOID || ctx.hitMark[i]) return;
-      ctx.hitMark[i] = 1; ctx.hitList.push(i);
+    _anchor(g, swapA, swapB) {
+      const cells = work.groupCells, first = g.first, end = first + g.count, w = this.w;
+      if (swapA >= 0) {
+        for (let k = first; k < end; k++) if (cells[k] === swapA) return swapA;
+        for (let k = first; k < end; k++) if (cells[k] === swapB) return swapB;
+      }
+      if (g.special === BOMB) return g.inter;
+      // the first cell of the lowest row: the cells are ascending, so walk back from the last one
+      let k = end - 1;
+      const row = Math.floor(cells[k] / w);
+      while (k > first && Math.floor(cells[k - 1] / w) === row) k--;
+      return cells[k];
     }
-    _trigger(i, ctx) {
-      if (this.kind[i] === TILE && this.special[i] !== NONE && !ctx.triggered[i]) { ctx.triggered[i] = 1; ctx.queue.push(i); }
+
+    _startWave() {
+      const W = workFor(this);
+      W.hit.fill(0); W.triggered.fill(0);
+      W.hitCount = W.queueCount = 0;
+      return W;
     }
-    _ctx() {
-      return { hitMark: new Uint8Array(this.n), hitList: [], triggered: new Uint8Array(this.n), queue: [] };
+    _hit(i) {
+      const W = work;
+      if (this.kind[i] === VOID || W.hit[i]) return;
+      W.hit[i] = 1; W.hits[W.hitCount++] = i;
+    }
+    _trigger(i) {
+      const W = work;
+      if (this.special[i] === NONE || W.triggered[i]) return;
+      W.triggered[i] = 1; W.queue[W.queueCount++] = i;
+    }
+    // Hits and triggers every cell of a rectangle (both ends included), cut to the board.
+    _hitArea(x0, y0, x1, y1) {
+      x0 = Math.max(0, x0); x1 = Math.min(this.w - 1, x1); y1 = Math.min(this.h - 1, y1);
+      for (let y = Math.max(0, y0); y <= y1; y++)
+        for (let i = y * this.w + x0; i <= y * this.w + x1; i++) { this._hit(i); this._trigger(i); }
+    }
+    _hitColor(c) {
+      if (c >= 0) for (let i = 0; i < this.n; i++) if (this.color[i] === c) { this._hit(i); this._trigger(i); }
     }
 
     _mostCommonColor() {
@@ -621,183 +828,159 @@ footer p{margin:0 0 6px;max-width:80ch}
       return best;
     }
 
-    _area(c) {
-      const s = this.special[c], w = this.w, h = this.h, n = this.n, y = Math.floor(c / w), x = c % w, out = [];
-      if (s === ROCKET_H) for (let k = y * w; k < y * w + w; k++) out.push(k);
-      else if (s === ROCKET_V) for (let k = x; k < n; k += w) out.push(k);
-      else if (s === BOMB) {
-        for (let yy = Math.max(0, y - 1); yy < Math.min(h, y + 2); yy++)
-          for (let xx = Math.max(0, x - 1); xx < Math.min(w, x + 2); xx++) out.push(yy * w + xx);
-      } else if (s === COLOR_BOMB) {
-        const col = this._mostCommonColor();
-        out.push(c);
-        if (col >= 0) for (let i = 0; i < n; i++) if (this.color[i] === col) out.push(i);
-      }
-      return out;
-    }
-
-    _comboArea(sa, sb, b) {
-      const w = this.w, h = this.h, n = this.n, y = Math.floor(b / w), x = b % w, out = [];
-      if (sa === BOMB && sb === BOMB) {
-        for (let yy = Math.max(0, y - 2); yy < Math.min(h, y + 3); yy++)
-          for (let xx = Math.max(0, x - 2); xx < Math.min(w, x + 3); xx++) out.push(yy * w + xx);
-        return out;
-      }
-      const both = isRocket(sa) && isRocket(sb);
-      const r0 = both ? y : Math.max(0, y - 1), r1 = both ? y : Math.min(h - 1, y + 1);
-      const c0 = both ? x : Math.max(0, x - 1), c1 = both ? x : Math.min(w - 1, x + 1);
-      for (let r = r0; r <= r1; r++) for (let k = r * w; k < r * w + w; k++) out.push(k);
-      for (let c = c0; c <= c1; c++) for (let k = c; k < n; k += w) out.push(k);
-      return out;
-    }
-
-    _runTriggers(ctx, res) {
-      let head = 0;
-      while (head < ctx.queue.length) {
-        const c = ctx.queue[head++];
+    _runTriggers(W, res) {
+      const w = this.w, h = this.h;
+      for (let head = 0; head < W.queueCount; head++) {
+        const c = W.queue[head], s = this.special[c], y = Math.floor(c / w), x = c % w;
         res.specialsTriggered++;
-        for (const e of this._area(c)) { this._hit(e, ctx); this._trigger(e, ctx); }
+        if (s === ROCKET_H) this._hitArea(0, y, w - 1, y);
+        else if (s === ROCKET_V) this._hitArea(x, 0, x, h - 1);
+        else if (s === BOMB) this._hitArea(x - 1, y - 1, x + 1, y + 1);
+        else { this._hit(c); this._hitColor(this._mostCommonColor()); }
       }
     }
 
-    _applyHits(cells, res) {
-      cells.sort((p, q) => p - q);
-      for (const i of cells) {
-        const k = this.kind[i];
-        if (k === BOX || k === STONE) {
+    // the area of two swapped rockets or bombs, centered on cell b
+    _hitCombo(sa, sb, b) {
+      const w = this.w, h = this.h, y = Math.floor(b / w), x = b % w;
+      if (sa === BOMB && sb === BOMB) { this._hitArea(x - 2, y - 2, x + 2, y + 2); return; }
+      const reach = sa === BOMB || sb === BOMB ? 1 : 0;
+      this._hitArea(0, y - reach, w - 1, y + reach);
+      this._hitArea(x - reach, 0, x + reach, h - 1);
+    }
+
+    // A cell is hit at most once per wave and its hit does not depend on other cells, so the index
+    // order of RULES.md §6 gives the same result as the order of the list.
+    _applyHits(W, res) {
+      const { kind, color, special, hp, ice } = this;
+      for (let k = 0; k < W.hitCount; k++) {
+        const i = W.hits[k], what = kind[i];
+        if (what === BOX || what === STONE) {
           res.obstacleHits++;
-          this.hp[i]--;
-          if (this.hp[i] <= 0) {
-            if (k === BOX) this.boxesDestroyed++; else this.stonesDestroyed++;
-            this.kind[i] = EMPTY; this.hp[i] = 0;
+          hp[i]--;
+          if (hp[i] <= 0) {
+            if (what === BOX) this.boxesDestroyed++; else this.stonesDestroyed++;
+            kind[i] = EMPTY; hp[i] = 0;
           }
         } else {
-          if (k === TILE) {
-            const col = this.color[i];
+          if (what === TILE) {
+            const col = color[i];
             if (col >= 0) this.cleared[col]++;
-            this.kind[i] = EMPTY; this.color[i] = -1; this.special[i] = NONE;
+            kind[i] = EMPTY; color[i] = -1; special[i] = NONE;
             res.tilesCleared++;
           }
-          if (this.ice[i] > 0) { this.ice[i]--; if (this.ice[i] === 0) this.iceCleared++; }
+          if (ice[i] > 0) { ice[i]--; if (ice[i] === 0) this.iceCleared++; }
         }
       }
     }
 
-    _wave(groups, swap, res) {
-      const w = this.w, h = this.h;
-      const plans = groups.map(g => { const sp = GameState._specialFor(g); return [sp, sp !== NONE ? this._anchor(g, sp, swap) : -1]; });
-      const ctx = this._ctx();
-      for (const g of groups) for (const c of g.cells) { this._hit(c, ctx); this._trigger(c, ctx); }
-      this._runTriggers(ctx, res);
-      const adjMark = new Uint8Array(this.n), adj = [];
-      const addAdj = nb => {
-        const k = this.kind[nb];
-        if ((k === BOX || k === STONE) && !ctx.hitMark[nb] && !adjMark[nb]) { adjMark[nb] = 1; adj.push(nb); }
-      };
-      for (const g of groups) for (const c of g.cells) {
-        const y = Math.floor(c / w), x = c % w;
-        if (y > 0) addAdj(c - w);
-        if (x > 0) addAdj(c - 1);
-        if (x < w - 1) addAdj(c + 1);
-        if (y < h - 1) addAdj(c + w);
+    _hitObstacle(i) { const k = this.kind[i]; if (k === BOX || k === STONE) this._hit(i); }
+
+    _wave(nGroups, swapA, swapB, res) {
+      const w = this.w, n = this.n, W = this._startWave(), { groups, groupCells: cells } = W;
+      for (let k = 0; k < nGroups; k++) {
+        const g = groups[k];
+        g.anchor = g.special !== NONE ? this._anchor(g, swapA, swapB) : -1;
+        for (let j = g.first; j < g.first + g.count; j++) { this._hit(cells[j]); this._trigger(cells[j]); }
       }
-      const hits = ctx.hitList.concat(adj);
-      this._applyHits(hits, res);
-      const created = [];
-      groups.forEach((g, gi) => {
-        const [sp, anchor] = plans[gi];
-        if (sp === NONE) return;
+      this._runTriggers(W, res);
+      for (let k = 0; k < nGroups; k++) {
+        const g = groups[k];
+        for (let j = g.first; j < g.first + g.count; j++) {
+          const c = cells[j], x = c % w;
+          if (c >= w) this._hitObstacle(c - w);
+          if (x > 0) this._hitObstacle(c - 1);
+          if (x < w - 1) this._hitObstacle(c + 1);
+          if (c + w < n) this._hitObstacle(c + w);
+        }
+      }
+      this._applyHits(W, res);
+      for (let k = 0; k < nGroups; k++) {
+        const { special, anchor, color } = groups[k];
+        if (special === NONE) continue;
         this.kind[anchor] = TILE;
-        this.color[anchor] = sp === COLOR_BOMB ? -1 : g.color;
-        this.special[anchor] = sp;
+        this.color[anchor] = special === COLOR_BOMB ? -1 : color;
+        this.special[anchor] = special;
         res.specialsCreated++;
-        created.push(anchor);
-      });
+      }
       this._gravityRefill();
       res.waves++;
-      this._report(res, hits, created);
+      this._report(W, nGroups, res);
     }
 
     _activation(a, b, res) {
-      const n = this.n, kind = this.kind, color = this.color, special = this.special, ctx = this._ctx();
+      const n = this.n, color = this.color, special = this.special, W = this._startWave();
       const sa = special[a], sb = special[b];
       if (sa !== NONE && sb !== NONE) {
         if (sa === COLOR_BOMB && sb === COLOR_BOMB) {
-          ctx.triggered[a] = ctx.triggered[b] = 1;
+          W.triggered[a] = W.triggered[b] = 1;
           res.specialsTriggered += 2;
-          for (let i = 0; i < n; i++) { this._hit(i, ctx); this._trigger(i, ctx); }
+          this._hitArea(0, 0, this.w - 1, this.h - 1);
         } else if (sa === COLOR_BOMB || sb === COLOR_BOMB) {
           const cb = sa === COLOR_BOMB ? a : b, other = cb === a ? b : a;
           const c = color[other], t = special[other];
-          ctx.triggered[cb] = 1; res.specialsTriggered++;
-          this._hit(cb, ctx);
-          ctx.triggered[other] = 1; ctx.queue.push(other);
+          W.triggered[cb] = 1; res.specialsTriggered++;
+          this._hit(cb);
+          this._trigger(other);
           for (let i = 0; i < n; i++) {
-            if (i === a || i === b) continue;
-            if (kind[i] === TILE && color[i] === c) {
-              if (special[i] === NONE) special[i] = t;
-              if (!ctx.triggered[i]) { ctx.triggered[i] = 1; ctx.queue.push(i); }
-            }
+            if (i === a || i === b || color[i] !== c) continue;
+            if (special[i] === NONE) special[i] = t;
+            this._trigger(i);
           }
         } else {
-          ctx.triggered[a] = ctx.triggered[b] = 1;
+          W.triggered[a] = W.triggered[b] = 1;
           res.specialsTriggered += 2;
-          this._hit(a, ctx); this._hit(b, ctx);
-          for (const e of this._comboArea(sa, sb, b)) { this._hit(e, ctx); this._trigger(e, ctx); }
+          this._hit(a); this._hit(b);
+          this._hitCombo(sa, sb, b);
         }
       } else {
         const sCell = sa !== NONE ? a : b, other = sCell === a ? b : a;
-        let t = color[a]; color[a] = color[b]; color[b] = t;
-        t = special[a]; special[a] = special[b]; special[b] = t;
+        const t = color[a]; color[a] = color[b]; color[b] = t;
+        special[a] = sb; special[b] = sa;
         if (special[other] === COLOR_BOMB) {
-          const c = color[sCell];
-          ctx.triggered[other] = 1; res.specialsTriggered++;
-          this._hit(other, ctx);
-          for (let i = 0; i < n; i++) if (color[i] === c) { this._hit(i, ctx); this._trigger(i, ctx); }
+          W.triggered[other] = 1; res.specialsTriggered++;
+          this._hit(other);
+          this._hitColor(color[sCell]);
         } else {
-          ctx.triggered[other] = 1; ctx.queue.push(other);
+          this._trigger(other);
         }
       }
-      this._runTriggers(ctx, res);
-      const hits = ctx.hitList.slice();
-      this._applyHits(hits, res);
+      this._runTriggers(W, res);
+      this._applyHits(W, res);
       this._gravityRefill();
       res.waves++;
-      this._report(res, hits, []);
+      this._report(W, 0, res);
     }
 
-    _report(res, hits, created) {
+    _report(W, nGroups, res) {
       if (!this.waveListener) return;
-      this.waveListener({ index: res.waves - 1, hits: hits.slice().sort((p, q) => p - q), created, board: this.snapshot() });
+      const hits = Array.from(W.hits.subarray(0, W.hitCount)).sort((p, q) => p - q);
+      const created = W.groups.slice(0, nGroups).filter(g => g.special !== NONE).map(g => g.anchor);
+      this.waveListener({ index: res.waves - 1, hits, created, board: this.snapshot() });
     }
 
     _gravityRefill() {
-      const w = this.w, h = this.h;
+      const { kind, color, special, w, n } = this;
       for (let x = 0; x < w; x++) {
-        let seg = [], top = true;
-        for (let y = 0; y < h; y++) {
-          const i = y * w + x, k = this.kind[i];
-          if (k === BOX || k === STONE) { this._settle(seg, top); seg = []; top = false; }
-          else if (k !== VOID) seg.push(i);
+        // Walk up the column. Every cell between free and i is empty or void; the next tile drops to free.
+        let free = n - w + x;
+        for (let i = free; i >= 0; i -= w) {
+          const k = kind[i];
+          if (k === TILE) {
+            while (kind[free] === VOID) free -= w;
+            if (free !== i) {
+              kind[free] = TILE; color[free] = color[i]; special[free] = special[i];
+              kind[i] = EMPTY; color[i] = -1; special[i] = NONE;
+            }
+            free -= w;
+          } else if (k === BOX || k === STONE) {
+            free = i - w;                                // nothing falls through a blocker
+          }
         }
-        this._settle(seg, top);
-      }
-    }
-
-    _settle(seg, refill) {
-      if (!seg.length) return;
-      const tiles = [];
-      for (const i of seg) if (this.kind[i] === TILE) tiles.push([this.color[i], this.special[i]]);
-      const empties = seg.length - tiles.length;
-      if (empties === 0) return;
-      seg.forEach((i, k) => {
-        if (k < empties) { this.kind[i] = EMPTY; this.color[i] = -1; this.special[i] = NONE; }
-        else { this.kind[i] = TILE; [this.color[i], this.special[i]] = tiles[k - empties]; }
-      });
-      if (refill) {
-        for (let k = empties - 1; k >= 0; k--) {
-          const i = seg[k];
-          this.kind[i] = TILE; this.color[i] = this.rng.nextInt(this.numColors); this.special[i] = NONE;
+        // What is left above the first blocker is refilled, from the lowest cell up.
+        for (let i = free; i >= 0; i -= w) {
+          if (kind[i] === VOID) continue;
+          kind[i] = TILE; color[i] = this.rng.nextInt(this.numColors); special[i] = NONE;
         }
       }
     }
@@ -820,9 +1003,9 @@ footer p{margin:0 0 6px;max-width:80ch}
     _ensurePlayable() {
       if (this.hasValidMove()) return;
       this.shuffles++;
+      const pos = [];
+      for (let i = 0; i < this.n; i++) if (this.kind[i] === TILE && this.special[i] === NONE) pos.push(i);
       for (let attempt = 0; attempt < 100; attempt++) {
-        const pos = [];
-        for (let i = 0; i < this.n; i++) if (this.kind[i] === TILE && this.special[i] === NONE) pos.push(i);
         for (const p of pos) this.color[p] = -1;
         this._fillNoMatch(pos);
         if (!this.hasAnyMatch() && this.hasValidMove()) return;
@@ -858,34 +1041,47 @@ footer p{margin:0 0 6px;max-width:80ch}
   }
 
   // --------------------------------------------------------------- agents
+  // The board an agent simulates on is reused; the state it is given is never changed.
+  function startSim(agent, st) {
+    if (agent.sim && agent.sim.sameShape(st)) agent.sim.copyFrom(st); else agent.sim = st.clone();
+    return agent.sim;
+  }
+  function playSlot(st, slot) { const a = slot >> 1; return st.applyMove(a, a + (slot & 1 ? st.w : 1)); }
+
   class RandomAgent {
-    constructor(seed) { this.name = 'random'; this.rng = new Rng(seed); }
-    choose(st) { const m = st.validMoves(); return m[this.rng.nextInt(m.length)]; }
+    constructor(seed) { this.name = 'random'; this.rng = new Rng(seed); this.moves = []; }
+    choose(st) { const count = st._moveSlots(this.moves); return st._moveOf(this.moves[this.rng.nextInt(count)]); }
   }
 
   function greedyScore(goals, before, sim, res) {
     let score = 0;
-    goals.forEach((g, k) => {
-      const p0 = Math.min(before[k], g.target), p1 = Math.min(sim.progress(k), g.target);
-      score += Math.floor((p1 - p0) * 10000 / g.target);
-    });
+    for (let k = 0; k < goals.length; k++) {
+      const target = goals[k].target, p0 = Math.min(before[k], target), p1 = Math.min(sim.progress(k), target);
+      score += Math.floor((p1 - p0) * 10000 / target);
+    }
     if (sim.status === WON) score += 1000000;
     return score + res.specialsCreated * 50 + res.tilesCleared;
   }
 
   class GreedyAgent {
-    constructor(seed) { this.name = 'greedy'; this.rng = new Rng(seed); }
+    constructor(seed) { this.name = 'greedy'; this.rng = new Rng(seed); this.moves = []; this.sim = null; }
     choose(st) {
-      const moves = st.validMoves(), det = this.rng.nextU64(), before = st.goalProgress();
+      const count = st._moveSlots(this.moves), det = new Rng(this.rng.nextU64()), before = st.goalProgress();
       let best = -Infinity, bestMoves = [];
-      for (const m of moves) {
-        const sim = st.clone();
-        sim.rng = new Rng(det);
-        const res = sim.applyMove(m[0], m[1]);
+      for (let k = 0; k < count; k++) {
+        const m = this.moves[k], sim = startSim(this, st);
+        sim.rng.copyFrom(det);
+        const res = playSlot(sim, m);
         const s = greedyScore(st.goals, before, sim, res);
         if (s > best) { best = s; bestMoves = [m]; } else if (s === best) bestMoves.push(m);
       }
-      return bestMoves[this.rng.nextInt(bestMoves.length)];
+      return st._moveOf(bestMoves[this.rng.nextInt(bestMoves.length)]);
+    }
+  }
+
+  class Node {
+    constructor(move, parent) {
+      this.move = move; this.parent = parent; this.firstChild = null; this.nextSibling = null; this.visits = 0; this.total = 0;
     }
   }
 
@@ -893,52 +1089,62 @@ footer p{margin:0 0 6px;max-width:80ch}
     constructor(seed, iterations = 200, rolloutDepth = 3, exploration = 0.7) {
       this.name = 'mcts' + iterations; this.rng = new Rng(seed);
       this.iterations = iterations; this.rolloutDepth = rolloutDepth; this.c = exploration;
+      this.sim = null;
+      this.childOf = []; // the current node's child per move; empty between uses
     }
     choose(st) {
-      const rootMoves = st.validMoves();
-      if (rootMoves.length === 1) return rootMoves[0];
-      const key = m => m[0] * 4099 + m[1];
-      const root = { move: null, parent: null, children: new Map(), visits: 0, total: 0 };
+      const rootMoves = [], moves = [], untried = [], childOf = this.childOf, rng = this.rng;
+      st._moveSlots(rootMoves);
+      if (rootMoves.length === 1) return st._moveOf(rootMoves[0]);
+      while (childOf.length < 2 * st.n) childOf.push(null);
+      const setChildren = node => { for (let c = node.firstChild; c; c = c.nextSibling) childOf[c.move] = c; };
+      const clearChildren = node => { for (let c = node.firstChild; c; c = c.nextSibling) childOf[c.move] = null; };
+      const root = new Node(-1, null);
       for (let it = 0; it < this.iterations; it++) {
-        const sim = st.clone();
-        sim.rng = new Rng(this.rng.nextU64());
+        const sim = startSim(this, st);
+        sim.rng.seedFrom(rng);
         let node = root;
         while (sim.status === PLAYING) {
-          const avail = node === root ? rootMoves : sim.validMoves();
-          const untried = avail.filter(m => !node.children.has(key(m)));
-          if (untried.length) {
-            const m = untried[this.rng.nextInt(untried.length)];
-            const child = { move: m, parent: node, children: new Map(), visits: 0, total: 0 };
-            node.children.set(key(m), child);
-            sim.applyMove(m[0], m[1]);
-            node = child;
-            break;
+          const avail = node === root ? rootMoves : moves;
+          if (node !== root) sim._moveSlots(moves);
+          setChildren(node);
+          untried.length = 0;
+          for (let k = 0; k < avail.length; k++) if (childOf[avail[k]] === null) untried.push(avail[k]);
+          let next = null;
+          const expand = untried.length > 0;
+          if (expand) {
+            next = new Node(untried[rng.nextInt(untried.length)], node);
+          } else {
+            const logN = Math.log(node.visits);
+            let bestV = -1;
+            for (let k = 0; k < avail.length; k++) {
+              const ch = childOf[avail[k]];
+              const v = ch.total / ch.visits + this.c * Math.sqrt(logN / ch.visits);
+              if (v > bestV) { bestV = v; next = ch; }
+            }
           }
-          const logN = Math.log(node.visits);
-          let bestV = -1, bestC = null;
-          for (const m of avail) {
-            const ch = node.children.get(key(m));
-            const v = ch.total / ch.visits + this.c * Math.sqrt(logN / ch.visits);
-            if (v > bestV) { bestV = v; bestC = ch; }
-          }
-          sim.applyMove(bestC.move[0], bestC.move[1]);
-          node = bestC;
+          clearChildren(node);
+          if (expand) { next.nextSibling = node.firstChild; node.firstChild = next; }
+          playSlot(sim, next.move);
+          node = next;
+          if (expand) break;
         }
         for (let d = 0; sim.status === PLAYING && d < this.rolloutDepth; d++) {
-          const ms = sim.validMoves();
-          const m = ms[this.rng.nextInt(ms.length)];
-          sim.applyMove(m[0], m[1]);
+          const count = sim._moveSlots(moves);
+          playSlot(sim, moves[rng.nextInt(count)]);
         }
         const r = sim.status === WON ? 0.6 + 0.4 * sim.movesLeft / st.movesTotal : 0.6 * sim.progressFraction();
         for (let x = node; x; x = x.parent) { x.visits++; x.total += r; }
       }
       let best = null;
+      setChildren(root);
       for (const m of rootMoves) {
-        const ch = root.children.get(key(m));
+        const ch = childOf[m];
         if (!ch) continue;
         if (!best || ch.visits > best.visits || (ch.visits === best.visits && ch.total > best.total)) best = ch;
       }
-      return best.move;
+      clearChildren(root);
+      return st._moveOf(best.move);
     }
   }
 
@@ -977,16 +1183,22 @@ const T = {
     lede: 'Play a match-3 level, paint your own, and let AI agents playtest it to estimate how hard it is.',
     movesLeft: 'moves', tabPlay: 'Play', tabEdit: 'Edit', tabTest: 'Playtest',
     playHelp: 'Swap two neighbouring gems to line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Swap a special to fire it; swap two specials to combine them.',
-    hint: 'Hint', restart: 'Restart', newBoard: 'New board', seed: 'Seed',
+    hint: 'Hint', restart: 'Restart', newBoard: 'New board', seed: 'Seed', editCopy: 'Edit a copy', editMine: 'Edit',
+    boardPlay: 'Board: arrow keys move, Enter selects, then an arrow key swaps', boardEdit: 'Board: arrow keys move, Enter paints',
+    watchTitle: 'Watch an agent', watchAgent: 'Agent', watch: 'Watch', unwatch: 'Stop',
+    watchHelp: 'The agent plays this board move by move. On a fresh board you see the very game that the batch test counts.',
     editTitle: 'Your level', editHelp: 'Pick a tool and paint on the board. Your level is saved in this browser.',
     width: 'Width', height: 'Height', colors: 'Gem colors', moveLimit: 'Move limit', goalsTitle: 'Goals',
-    addGoal: 'Add color goal', goalBox: 'Break all crates', goalStone: 'Break all stones', goalIce: 'Clear all ice',
+    addGoal: 'Add color goal', gems: ['Red circle', 'Green square', 'Blue diamond', 'Yellow triangle', 'Purple hexagon', 'Orange star'], goalBox: 'Break all crates', goalStone: 'Break all stones', goalIce: 'Clear all ice', removeGoal: 'Remove goal',
+    undo: 'Undo', redo: 'Redo', copyReady: 'This is a copy. Undo brings your previous level back.',
     playMine: 'Play it', testMine: 'Playtest it', clearMine: 'Start over', jsonTitle: 'Level file',
-    jsonHelp: 'The same JSON the C# core, the runner and Unity read. Paste a level here to load it.',
+    jsonHelp: 'The same JSON the C# core, the runner and Unity read. Save it into the levels folder, or paste a level here to load it.',
+    levelName: 'Name', levelId: 'Id', idHelp: 'The id picks the starting boards: with the same id, the C# and Python runners play the same boards.',
+    saveFile: 'Save file', openFile: 'Open file', fileSaved: 'File saved.', noSave: 'Files cannot be saved here. Copy the text instead.', notJson: 'This is not a level file (JSON).',
     copy: 'Copy', copied: 'Copied.', load: 'Load pasted level', loaded: 'Level loaded.',
     testTitle: 'Let the agents play',
-    testHelp: 'Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans with 50 simulations per move.',
-    mctsLabel: 'MCTS-50 (slower)', runsLabel: 'games per agent', run: 'Run playtest', stop: 'Stop',
+    testHelp: 'Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans ahead with 50 or 200 simulated games per move.',
+    mcts200Label: 'MCTS-200 (strongest, takes longest)', runsLabel: 'games per agent', run: 'Run playtest', stop: 'Stop',
     foot1: 'Kâhin is a side project: a match-3 game whose levels are playtested by agents to predict how hard they are for players. These rules are the same ones the C# core and the Python reference use; the same seeds give the same games in all three.',
     foot2: 'Agent results describe agents, not people. Turning them into player pass rates needs playtest data, which is the project\'s next step.',
     won: 'Level complete', lost: 'Out of moves', stuck: 'No moves left',
@@ -1001,25 +1213,35 @@ const T = {
     verdictNote: 'Based on the greedy agent\'s win rate at this move limit.',
     winAt: n => `Win rate at ${n} moves`, needTitle: 'Moves the greedy agent needed',
     needNote: 'Each bar counts the games that took that many moves to win; the line is the current limit.',
-    suggest: 'Move limit for a target win rate (greedy)', target: 'target', limit: 'limit', never: 'not reached',
-    colAgent: 'agent', colWin: 'win', colProg: 'progress', colBest: 'best 5%',
-    best5: 'best 5% = moves used by the best 5% of games, the strongest single predictor in Kristensen et al. (2020).',
+    suggest: 'Move limit for a target win rate (greedy)', target: 'target', limit: 'limit', never: 'not reached', use: 'Use', used: n => `The move limit is now ${n}.`,
+    colAgent: 'agent', colWin: 'win', colRange: '95% range', colProg: 'progress', colBest: 'best 5%', colLevel: 'level',
+    best5: '95% range = where the win rate would settle with many more games. Best 5% = moves used by the best 5% of games, the strongest single predictor in Kristensen et al. (2020).',
+    compare: a => `Next to the sample levels (${a} win rate)`, thisLevel: 'This level', nearest: 'Closest samples:', order: 'All levels from easy to hard',
+    rank: (n, e, h, s) => { const are = k => `${k} ${k === 1 ? 'is' : 'are'}`; return `Of ${n} sample levels, ${are(e)} easier and ${are(h)} harder` + (s ? `; ${are(s)} just as hard.` : '.'); },
+    otherLimit: 'The MCTS games were played with another move limit. Run the playtest again to see them for this one.',
+    inMoves: (m, c) => `${m} ${m === 1 ? 'move' : 'moves'}: ${c} ${c === 1 ? 'game' : 'games'}`,
     noAgent: 'Choose at least one agent.', sameSeeds: 'Same seeds as the C# and Python runners: for the sample levels, the random and greedy results here match theirs exactly for the same number of games.'
   },
   tr: {
     lede: 'Bir match-3 bölümü oyna, kendi bölümünü çiz ve yapay zekâ ajanlarına test ettirip ne kadar zor olduğunu gör.',
     movesLeft: 'hamle', tabPlay: 'Oyna', tabEdit: 'Düzenle', tabTest: 'Test et',
     playHelp: 'Komşu iki taşı yer değiştir, üç ya da daha fazlasını hizala. Dörtlü roket, L ya da T bomba, beşli renk bombası yapar. Özel taşı oynatınca patlar; iki özel taşı birleştirince güçlenir.',
-    hint: 'İpucu', restart: 'Baştan', newBoard: 'Yeni tahta', seed: 'Seed',
+    hint: 'İpucu', restart: 'Baştan', newBoard: 'Yeni tahta', seed: 'Seed', editCopy: 'Kopyasını düzenle', editMine: 'Düzenle',
+    boardPlay: 'Tahta: ok tuşlarıyla gez, Enter ile seç, sonra bir ok tuşuyla yer değiştir', boardEdit: 'Tahta: ok tuşlarıyla gez, Enter ile çiz',
+    watchTitle: 'Ajanı izle', watchAgent: 'Ajan', watch: 'İzle', unwatch: 'Durdur',
+    watchHelp: 'Ajan bu tahtayı hamle hamle oynar. Yeni açılmış bir tahtada izlediğin oyun, toplu testte sayılan oyunun aynısıdır.',
     editTitle: 'Senin bölümün', editHelp: 'Bir araç seç ve tahtaya çiz. Bölümün bu tarayıcıda saklanır.',
     width: 'Genişlik', height: 'Yükseklik', colors: 'Taş rengi', moveLimit: 'Hamle sınırı', goalsTitle: 'Hedefler',
-    addGoal: 'Renk hedefi ekle', goalBox: 'Tüm kasaları kır', goalStone: 'Tüm taşları kır', goalIce: 'Tüm buzu temizle',
+    addGoal: 'Renk hedefi ekle', gems: ['Kırmızı daire', 'Yeşil kare', 'Mavi elmas', 'Sarı üçgen', 'Mor altıgen', 'Turuncu yıldız'], goalBox: 'Tüm kasaları kır', goalStone: 'Tüm kayaları kır', goalIce: 'Tüm buzu temizle', removeGoal: 'Hedefi kaldır',
+    undo: 'Geri al', redo: 'Yinele', copyReady: 'Bu bir kopya. Önceki bölümüne "Geri al" ile dönebilirsin.',
     playMine: 'Oyna', testMine: 'Test et', clearMine: 'Sıfırla', jsonTitle: 'Bölüm dosyası',
-    jsonHelp: 'C# çekirdeğin, koşucunun ve Unity\'nin okuduğu JSON\'un aynısı. Bir bölümü buraya yapıştırıp yükleyebilirsin.',
+    jsonHelp: 'C# çekirdeğin, koşucunun ve Unity\'nin okuduğu JSON\'un aynısı. levels klasörüne kaydedebilir ya da bir bölümü buraya yapıştırıp yükleyebilirsin.',
+    levelName: 'Ad', levelId: 'Kimlik', idHelp: 'Başlangıç tahtalarını kimlik belirler: aynı kimlikle C# ve Python koşucuları da aynı tahtaları oynar.',
+    saveFile: 'Dosyaya kaydet', openFile: 'Dosya aç', fileSaved: 'Dosya kaydedildi.', noSave: 'Dosya burada kaydedilemiyor. Metni kopyala.', notJson: 'Bu bir bölüm dosyası (JSON) değil.',
     copy: 'Kopyala', copied: 'Kopyalandı.', load: 'Yapıştırılanı yükle', loaded: 'Bölüm yüklendi.',
     testTitle: 'Ajanlar oynasın',
-    testHelp: 'Her ajan bölümü aynı başlangıç tahtalarından defalarca oynar. Random alt sınırdır, greedy bir hamle ileriye bakar, MCTS her hamlede 50 simülasyonla plan yapar.',
-    mctsLabel: 'MCTS-50 (yavaş)', runsLabel: 'oyun / ajan', run: 'Testi başlat', stop: 'Durdur',
+    testHelp: 'Her ajan bölümü aynı başlangıç tahtalarından defalarca oynar. Random alt sınırdır, greedy bir hamle ileriye bakar, MCTS her hamleden önce 50 ya da 200 oyun simüle ederek plan yapar.',
+    mcts200Label: 'MCTS-200 (en güçlü, en uzun süren)', runsLabel: 'oyun / ajan', run: 'Testi başlat', stop: 'Durdur',
     foot1: 'Kâhin bir yan proje: bölümleri ajanlara oynatıp oyuncular için zorluğunu tahmin eden bir match-3 oyunu. Buradaki kurallar C# çekirdeğiyle ve Python referansıyla aynı; aynı seed üçünde de aynı oyunu verir.',
     foot2: 'Ajan sonuçları ajanları anlatır, insanları değil. Bunları oyuncu geçme oranına çevirmek için oyuncu testi verisi gerekir; projenin sıradaki adımı bu.',
     won: 'Bölüm tamam', lost: 'Hamle bitti', stuck: 'Hamle kalmadı',
@@ -1034,9 +1256,13 @@ const T = {
     verdictNote: 'Greedy ajanın bu hamle sınırındaki kazanma oranına göre.',
     winAt: n => `${n} hamlede kazanma oranı`, needTitle: 'Greedy ajanın ihtiyaç duyduğu hamle',
     needNote: 'Her çubuk o kadar hamlede kazanılan oyunları sayar; çizgi şu anki sınır.',
-    suggest: 'Hedef kazanma oranı için hamle sınırı (greedy)', target: 'hedef', limit: 'sınır', never: 'ulaşılmadı',
-    colAgent: 'ajan', colWin: 'kazanma', colProg: 'ilerleme', colBest: 'en iyi %5',
-    best5: 'en iyi %5 = en iyi oyunların %5\'inin kullandığı hamle; Kristensen vd. (2020) bunu en güçlü tek tahminci olarak buldu.',
+    suggest: 'Hedef kazanma oranı için hamle sınırı (greedy)', target: 'hedef', limit: 'sınır', never: 'ulaşılmadı', use: 'Kullan', used: n => `Hamle sınırı ${n} oldu.`,
+    colAgent: 'ajan', colWin: 'kazanma', colRange: '%95 aralık', colProg: 'ilerleme', colBest: 'en iyi %5', colLevel: 'bölüm',
+    best5: '%95 aralık = çok daha fazla oyun oynansa kazanma oranının yerleşeceği aralık. En iyi %5 = en iyi oyunların %5\'inin kullandığı hamle; Kristensen vd. (2020) bunu en güçlü tek tahminci olarak buldu.',
+    compare: a => `Örnek bölümlerin yanında (${a} kazanma oranı)`, thisLevel: 'Bu bölüm', nearest: 'En yakın örnekler:', order: 'Kolaydan zora bütün bölümler',
+    rank: (n, e, h, s) => `${n} örnek bölümden ${e} tanesi bundan kolay, ${h} tanesi zor` + (s ? `, ${s} tanesi aynı zorlukta.` : '.'),
+    otherLimit: 'MCTS oyunları başka bir hamle sınırıyla oynanmıştı. Bu sınırdaki sonuç için testi yeniden çalıştır.',
+    inMoves: (m, c) => `${m} hamle: ${c} oyun`,
     noAgent: 'En az bir ajan seç.', sameSeeds: 'C# ve Python koşucularıyla aynı seed\'ler: örnek bölümlerde, aynı sayıda oyun için buradaki random ve greedy sonuçları onlarınkiyle birebir aynı.'
   }
 };
@@ -1048,6 +1274,12 @@ const store = {
   set(k, v) { try { localStorage.setItem('kahin.' + k, JSON.stringify(v)); } catch (e) {} }
 };
 const $ = id => document.getElementById(id);
+// Fills a row of buttons again without losing the keyboard focus
+function fill(box, html) {
+  const at = [...box.children].indexOf(document.activeElement);
+  box.innerHTML = html;
+  if (at >= 0 && box.children[at]) box.children[at].focus({ preventScroll: true });
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1055,13 +1287,31 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEFAULT_MINE = { id: 'MINE', name: 'My level', width: 8, height: 8, colors: 5, moves: 20,
   grid: ['........', '........', '..IIII..', '..IDDI..', '..IDDI..', '..IIII..', '........', 'BBBBBBBB'],
   goals: [{ type: 'ice' }, { type: 'box' }] };
-let mine = store.get('mine') || JSON.parse(JSON.stringify(DEFAULT_MINE));
+const copyOf = x => JSON.parse(JSON.stringify(x));
+// A level from outside (a file, pasted text, this browser's storage): only the known fields, as
+// numbers and text. Throws when the board cannot be drawn; goals that make no sense are left out.
+function cleanLevel(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.grid)) throw new Error(t('notJson'));
+  const int = v => Math.round(Number(v)), goals = Array.isArray(d.goals) ? d.goals : [];
+  const lv = { id: cleanId(d.id), name: String(d.name || 'My level').slice(0, 60), width: int(d.width), height: int(d.height),
+    colors: int(d.colors), moves: int(d.moves), grid: d.grid.map(String), goals: [{ type: 'color', color: 0, count: 1 }] };
+  K.validateLevel(lv);
+  lv.goals = goals.filter(g => g && (g.type === 'color' ? g.color >= 0 && g.color < lv.colors && g.count > 0 : ['box', 'stone', 'ice'].includes(g.type)))
+    .map(g => g.type === 'color' ? { type: 'color', color: int(g.color), count: int(g.count) } : g.count > 0 ? { type: g.type, count: int(g.count) } : { type: g.type });
+  return lv;
+}
+const cleanId = s => String(s || '').replace(/[^\w-]/g, '').slice(0, 24) || 'MINE'; // also the file name
+let mine;
+try { mine = cleanLevel(store.get('mine')); } catch (e) { mine = copyOf(DEFAULT_MINE); }
 let current = 0;          // index into LEVELS, or -1 for my level
 let seedRun = 0;
 let state = null, shown = '', busy = false, sel = -1, tab = 'play', cursor = 0;
+let anim = 0;             // number of the move being animated; a new board or the editor ends it
+let watched = null;       // the agent that is playing on its own
 let tool = 'I', gColor = 0, gCount = 20;
 
 const levelNow = () => current < 0 ? mine : LEVELS[current];
+function endAnimation() { anim++; busy = false; }
 
 // ---------------------------------------------------------------- drawing
 function gemSvg(c, sp) {
@@ -1087,6 +1337,7 @@ function cellHtml(tok) {
 const tokens = snap => snap.split('/').flatMap(r => r.split(','));
 function renderBoard(snap, changed) {
   const board = $('board'), toks = tokens(snap), w = state.w;
+  if (cursor >= toks.length) cursor = 0;
   board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
   board.style.maxWidth = Math.round(w * 64) + 'px';
   board.classList.remove('edit');
@@ -1118,20 +1369,31 @@ function startLevel(keepSeed) {
   const lv = levelNow();
   if (!keepSeed) seedRun = 0;
   sel = -1;
+  endAnimation();
+  stopWatching();
   $('banner').classList.remove('show');
-  try {
-    state = K.GameState.fromLevel(lv, K.gameSeed(lv.id, seedRun));
-  } catch (e) {
-    $('play-msg').textContent = e.message;
-    return;
-  }
   $('play-msg').textContent = '';
   $('seed').textContent = `${lv.id} · run ${seedRun}`;
-  $('lv-name').textContent = current < 0 ? t('mine') : `${lv.id} · ${lv.name}`;
-  $('lv-desc').textContent = describe(lv);
+  nameLevel();
+  renderLevelStrip();
+  try {
+    state = K.GameState.fromLevel(lv, K.gameSeed(lv.id, seedRun));
+  } catch (e) {           // my level, not finished yet
+    state = null;
+    drawEditBoard();
+    $('board').classList.remove('edit');
+    $('play-msg').textContent = lv.goals.length ? e.message : t('errNoGoal');
+    return;
+  }
   renderBoard(state.snapshot());
   renderHud();
-  renderLevelStrip();
+  if (state.status !== K.PLAYING) endBanner();
+}
+function nameLevel() {
+  const lv = levelNow();
+  $('lv-name').textContent = current >= 0 ? `${lv.id} · ${lv.name}` : lv.name === DEFAULT_MINE.name ? t('mine') : lv.name;
+  $('lv-desc').textContent = describe(lv);
+  $('editcopy').textContent = t(current < 0 ? 'editMine' : 'editCopy');
 }
 function describe(lv) {
   const grid = lv.grid.join('');
@@ -1148,9 +1410,9 @@ async function play(a, b) {
   busy = true;
   sel = -1;
   document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
-  const frames = [];
+  const run = ++anim, frames = [];
   state.waveListener = e => frames.push(e);
-  const res = state.applyMove(a, b);
+  state.applyMove(a, b);
   state.waveListener = null;
   const speed = reduced ? 0 : 1;
   // show the swap
@@ -1161,6 +1423,7 @@ async function play(a, b) {
   if (speed && lo && hi) {
     lo.classList.add(horiz ? 'swapr' : 'swapd'); hi.classList.add(horiz ? 'swapl' : 'swapu');
     await sleep(150);
+    if (anim !== run) return;
   }
   const lo_i = Math.min(a, b), hi_i = Math.max(a, b);
   [toks[lo_i], toks[hi_i]] = [toks[hi_i], toks[lo_i]];
@@ -1173,11 +1436,13 @@ async function play(a, b) {
       if (el) el.classList.add('pop');
     }
     if (speed) await sleep(190);
+    if (anim !== run) return;
     const before = tokens(shown), after = tokens(f.board), changed = new Set();
     after.forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
     renderBoard(f.board, changed);
-    renderHudPartial();
+    renderHud();
     if (speed) await sleep(170);
+    if (anim !== run) return;
   }
   const final = state.snapshot();
   if (final !== shown) {
@@ -1187,9 +1452,8 @@ async function play(a, b) {
   }
   renderHud();
   busy = false;
-  if (state.status !== K.PLAYING) endBanner(res);
+  if (state.status !== K.PLAYING) endBanner();
 }
-function renderHudPartial() { renderHud(); }
 async function nudge(a, b) {
   for (const i of [a, b]) {
     const el = document.querySelector(`.c[data-i="${i}"]`);
@@ -1206,16 +1470,51 @@ function endBanner() {
   $('banner').classList.add('show');
 }
 $('b-again').onclick = () => { if (state.status === K.WON) seedRun++; startLevel(true); };
-$('b-next').onclick = () => { current = Math.min(LEVELS.length - 1, current + 1); startLevel(); };
+$('b-next').onclick = () => goTo(Math.min(LEVELS.length - 1, current + 1));
 $('restart').onclick = () => startLevel(true);
 $('newboard').onclick = () => { seedRun++; startLevel(true); };
+function highlight(cells) {
+  document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
+  for (const i of cells) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('hint'); }
+}
 $('hint').onclick = () => {
   if (busy) return;
   if (!state || state.status !== K.PLAYING) { $('play-msg').textContent = t('hintNone'); return; }
-  const m = new K.GreedyAgent(Date.now()).choose(state);
-  document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
-  for (const i of m) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('hint'); }
+  highlight(new K.GreedyAgent(Date.now()).choose(state));
   $('play-msg').textContent = t('hintShown');
+};
+$('editcopy').onclick = () => {
+  const lv = levelNow(), isCopy = current >= 0;
+  if (isCopy) mine = Object.assign(copyOf(lv), { id: lv.id + '-copy', name: lv.name + (lang === 'tr' ? ' (kopya)' : ' (copy)') });
+  setTab('edit');
+  if (isCopy) { $('edit-msg').textContent = t('copyReady'); $('edit-msg').className = 'msg ok'; }
+};
+
+// ------------------------------------------------------------------ watch
+// The agent gets the seed that the runners give it, so from a fresh board this is their game.
+function stopWatching() {
+  watched = null;
+  $('watch').textContent = t('watch');
+  $('hint').disabled = false;
+}
+$('watch').onclick = async () => {
+  if (watched) { stopWatching(); return; }
+  if (!state || state.status !== K.PLAYING) startLevel(true);
+  if (!state || state.status !== K.PLAYING) return;
+  const lv = levelNow(), spec = $('watch-agent').value, agent = K.makeAgent(spec, K.agentSeed(lv.id, spec, seedRun));
+  watched = agent;
+  $('watch').textContent = t('unwatch');
+  $('hint').disabled = true;
+  $('play-msg').textContent = '';
+  while (watched === agent && state.status === K.PLAYING) {
+    if (busy) { await sleep(40); continue; }  // a move of the player is still falling into place
+    const m = agent.choose(state);
+    highlight(m);
+    await sleep(reduced ? 500 : 320);
+    if (watched !== agent) { highlight([]); return; }
+    await play(m[0], m[1]);
+  }
+  if (watched === agent) stopWatching();
 };
 
 // pointer input: tap-tap or swipe
@@ -1224,16 +1523,19 @@ $('board').addEventListener('pointerdown', e => {
   const cell = e.target.closest('.c');
   if (!cell) return;
   const i = +cell.dataset.i;
+  try { $('board').setPointerCapture(e.pointerId); } catch (err) {} // also hear a release outside the board
   if (tab === 'edit') { painting = true; paint(i); e.preventDefault(); return; }
+  if (watched) stopWatching();                // the player takes over
   down = { i, x: e.clientX, y: e.clientY, size: cell.getBoundingClientRect().width };
-  try { $('board').setPointerCapture(e.pointerId); } catch (err) {}
 });
 $('board').addEventListener('pointermove', e => {
   if (tab === 'edit') {
     if (!painting) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const cell = el && el.closest && el.closest('.c');
-    if (cell) paint(+cell.dataset.i);
+    const points = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const p of points.length ? points : [e]) { // a fast stroke skips no cells
+      const el = document.elementFromPoint(p.clientX, p.clientY), cell = el && el.closest('#board .c');
+      if (cell) paint(+cell.dataset.i);
+    }
     return;
   }
   if (!down || !state) return;
@@ -1248,7 +1550,7 @@ $('board').addEventListener('pointermove', e => {
   play(from, ny * w + nx);
 });
 $('board').addEventListener('pointerup', () => {
-  painting = false;
+  endStroke();
   if (!down || !state) { down = null; return; }
   const i = down.i;
   down = null;
@@ -1261,17 +1563,18 @@ $('board').addEventListener('pointerup', () => {
   document.querySelectorAll('.c.sel').forEach(e => e.classList.remove('sel'));
   if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
 });
-$('board').addEventListener('pointercancel', () => { down = null; painting = false; });
+$('board').addEventListener('pointercancel', () => { down = null; endStroke(); });
 $('board').tabIndex = 0;
-$('board').setAttribute('aria-label', 'Board: arrow keys move, Enter selects, then an arrow key swaps');
 $('board').addEventListener('keydown', e => {
-  if (tab === 'edit' || !state || busy) return;
+  const editing = tab === 'edit';
+  if (!editing && (!state || busy)) return;
   const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const w = state.w;
+  const w = editing ? mine.width : state.w, h = editing ? mine.height : state.h;
+  if (dirs[e.key] || e.key === 'Enter' || e.key === ' ') { if (watched) stopWatching(); }
   if (dirs[e.key]) {
     e.preventDefault();
     const x = cursor % w + dirs[e.key][0], y = Math.floor(cursor / w) + dirs[e.key][1];
-    if (x < 0 || y < 0 || x >= w || y >= state.h) return;
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
     const next = y * w + x;
     if (sel >= 0) { const a = sel; cursor = next; play(a, next); return; }
     cursor = next;
@@ -1280,6 +1583,7 @@ $('board').addEventListener('keydown', e => {
     if (el) el.classList.add('cur');
   } else if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
+    if (editing) { paint(cursor); return; }
     sel = sel === cursor ? -1 : cursor;
     document.querySelectorAll('.c.sel').forEach(el => el.classList.remove('sel'));
     if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
@@ -1290,37 +1594,91 @@ $('board').addEventListener('keydown', e => {
 function renderLevelStrip() {
   const items = LEVELS.map((lv, k) => `<button data-k="${k}" aria-pressed="${k === current}"><b>${lv.id}</b><span>${lv.name}</span></button>`);
   items.push(`<button data-k="-1" aria-pressed="${current < 0}"><b>★</b><span>${t('mine')}</span></button>`);
-  $('levels').innerHTML = items.join('');
+  const strip = $('levels');
+  fill(strip, items.join(''));
+  const on = strip.querySelector('[aria-pressed=true]').getBoundingClientRect(), box = strip.getBoundingClientRect();
+  if (on.left < box.left || on.right > box.right) strip.scrollLeft += on.left - box.left - (box.width - on.width) / 2;
 }
 $('levels').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b || busy) return;
-  current = +b.dataset.k;
-  seedRun = 0;
-  if (tab === 'edit') {
-    if (current >= 0) setTab('play'); else { renderEditor(); renderLevelStrip(); }
-    return;
-  }
-  startLevel();
-  if (tab === 'test') renderResults(null);
+  if (b) goTo(+b.dataset.k);
 });
+function goTo(k) {
+  current = k;
+  seedRun = 0;
+  stopTest();
+  if (tab !== 'edit') { startLevel(); renderResults(); }
+  else if (k >= 0) setTab('play');
+}
 
 // ------------------------------------------------------------------ tabs
+const TABS = ['play', 'edit', 'test'];
 function setTab(name) {
+  endStroke();
+  const from = tab;
   tab = name;
-  for (const n of ['play', 'edit', 'test']) {
+  for (const n of TABS) {
     $('tab-' + n).setAttribute('aria-selected', String(n === name));
+    $('tab-' + n).tabIndex = n === name ? 0 : -1;
     $('pane-' + n).classList.toggle('on', n === name);
   }
-  if (name === 'edit') { current = -1; renderEditor(); renderLevelStrip(); }
-  else if (state) { startLevel(true); }
+  labelBoard();
+  if (name === 'edit') {
+    endAnimation();
+    stopWatching();
+    stopTest();
+    $('banner').classList.remove('show');
+    current = -1;
+    seedRun = 0;
+    renderEditor();
+    renderLevelStrip();
+  } else if (from === 'edit') {
+    startLevel(true);
+    renderResults();
+  }
 }
-$('tab-play').onclick = () => setTab('play');
-$('tab-edit').onclick = () => setTab('edit');
-$('tab-test').onclick = () => setTab('test');
+function labelBoard() { $('board').setAttribute('aria-label', t(tab === 'edit' ? 'boardEdit' : 'boardPlay')); }
+for (const n of TABS) $('tab-' + n).onclick = () => setTab(n);
+$('tabs').addEventListener('keydown', e => {
+  const k = { ArrowLeft: TABS.indexOf(tab) + 2, ArrowRight: TABS.indexOf(tab) + 1, Home: 0, End: 2 }[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  setTab(TABS[k % 3]);
+  $('tab-' + tab).focus();
+});
 
 // ---------------------------------------------------------------- editor
 let painting = false;
+// Undo: every finished change (a paint stroke, a button, an opened file) is one step. The steps
+// are kept with the level, so closing the page loses nothing.
+let saved = JSON.stringify(mine), past = [].concat(store.get('undo') || []).filter(s => { try { cleanLevel(JSON.parse(s)); return true; } catch (e) { return false; } }), future = [];
+function keepMine() {
+  const now = JSON.stringify(mine);
+  if (now !== saved) { past.push(saved); if (past.length > 100) past.shift(); future = []; }
+  saved = now;
+  store.set('mine', mine);
+  store.set('undo', past);
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
+}
+function travel(from, to) {
+  if (!from.length || painting) return;
+  to.push(saved);
+  saved = from.pop();
+  mine = JSON.parse(saved);
+  renderEditor();
+}
+$('undo').onclick = () => travel(past, future);
+$('redo').onclick = () => travel(future, past);
+document.addEventListener('keydown', e => {
+  if (tab !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest('input[type=text],textarea')) return;
+  const key = e.key.toLowerCase();
+  if (key === 'z' && !e.shiftKey) travel(past, future);
+  else if (key === 'y' || key === 'z') travel(future, past);
+  else return;
+  e.preventDefault();
+});
+function endStroke() { if (painting) { painting = false; keepMine(); } }
 const TOOLS = ['.', 'I', 'D', 'B', 'S', '#'];
 function toolIcon(ch) {
   if (ch === '.') return `<svg viewBox="0 0 100 100">${'<use href="#ph"/>'}</svg>`;
@@ -1330,12 +1688,12 @@ function toolIcon(ch) {
   return '<svg viewBox="0 0 100 100"><path d="M25 25 75 75M75 25 25 75" stroke="#999" stroke-width="8" stroke-linecap="round"/></svg>';
 }
 function renderEditor() {
-  $('tools').innerHTML = TOOLS.map(ch => `<button data-tool="${ch}" aria-pressed="${ch === tool}">${toolIcon(ch)}<span>${t('tools')[ch]}</span></button>`).join('');
+  fill($('tools'), TOOLS.map(ch => `<button data-tool="${ch}" aria-pressed="${ch === tool}">${toolIcon(ch)}<span>${t('tools')[ch]}</span></button>`).join(''));
   for (const el of document.querySelectorAll('#pane-edit .stepper')) {
     const k = el.dataset.k;
     el.querySelector('output').textContent = k === 'gcount' ? gCount : mine[k];
   }
-  $('swatches').innerHTML = Array.from({ length: mine.colors }, (_, c) => `<button data-c="${c}" aria-pressed="${c === gColor}" aria-label="color ${c}">${gemSvg(c, 0)}</button>`).join('');
+  fill($('swatches'), Array.from({ length: mine.colors }, (_, c) => `<button data-c="${c}" aria-pressed="${c === gColor}" aria-label="${t('gems')[c]}">${gemSvg(c, 0)}</button>`).join(''));
   const grid = mine.grid.join('');
   const has = { box: grid.includes('B'), stone: grid.includes('S'), ice: /[ID]/.test(grid) };
   mine.goals = mine.goals.filter(g => g.type === 'color' ? g.color < mine.colors : has[g.type]);
@@ -1346,15 +1704,18 @@ function renderEditor() {
   }
   $('glist').innerHTML = mine.goals.filter(g => g.type === 'color').map(g => {
     const k = mine.goals.indexOf(g);
-    return `<div class="gitem">${gemSvg(g.color, 0)}<span>${t('gColor')(g.count)}</span><button class="x" data-g="${k}" aria-label="remove">×</button></div>`;
+    return `<div class="gitem">${gemSvg(g.color, 0)}<span>${t('gColor')(g.count)}</span><button class="x" data-g="${k}" aria-label="${t('removeGoal')}">×</button></div>`;
   }).join('');
+  $('m-name').value = mine.name;
+  $('m-id').value = mine.id;
   drawEditBoard();
   validateMine();
-  store.set('mine', mine);
+  if (!painting) keepMine();
   $('json').value = JSON.stringify(mine, null, 2);
 }
 function drawEditBoard() {
   const board = $('board'), w = mine.width;
+  if (cursor >= w * mine.height) cursor = 0;
   board.classList.add('edit');
   board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
   board.style.maxWidth = Math.round(w * 64) + 'px';
@@ -1365,7 +1726,7 @@ function drawEditBoard() {
     else if (ch === 'B') inner = '<svg viewBox="0 0 100 100"><use href="#box"/></svg>';
     else if (ch === 'S') inner = '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
     else inner = iceStyle(ch === 'I' ? 1 : ch === 'D' ? 2 : 0) + '<svg viewBox="0 0 100 100"><use href="#ph"/></svg>';
-    html += `<div class="c ${cls}" data-i="${i}">${inner}</div>`;
+    html += `<div class="c ${cls}${i === cursor ? ' cur' : ''}" data-i="${i}">${inner}</div>`;
   });
   board.innerHTML = html;
   $('moves').textContent = mine.moves;
@@ -1415,7 +1776,7 @@ for (const el of document.querySelectorAll('#pane-edit .stepper')) {
       resize(k === 'width' ? v : mine.width, k === 'height' ? v : mine.height);
     } else if (k === 'colors') mine.colors = Math.max(3, Math.min(6, mine.colors + d));
     else if (k === 'moves') mine.moves = Math.max(1, Math.min(60, mine.moves + d));
-    else gCount = Math.max(1, Math.min(200, gCount + d * 5));
+    else gCount = gCount === 1 && d > 0 ? 5 : Math.max(1, Math.min(200, gCount + d * 5));
     renderEditor();
   };
   minus.onclick = () => step(-1);
@@ -1435,162 +1796,270 @@ for (const k of ['box', 'stone', 'ice']) {
 }
 $('playmine').onclick = () => { if (validateMine()) { current = -1; setTab('play'); } };
 $('testmine').onclick = () => { if (validateMine()) { current = -1; setTab('test'); } };
-$('clearmine').onclick = () => { mine = JSON.parse(JSON.stringify(DEFAULT_MINE)); renderEditor(); };
+$('clearmine').onclick = () => { mine = copyOf(DEFAULT_MINE); renderEditor(); };
+$('m-name').onchange = e => { mine.name = e.target.value.trim() || 'My level'; renderEditor(); };
+$('m-id').onchange = e => { mine.id = cleanId(e.target.value); renderEditor(); };
+function editMsg(text, kind) { $('edit-msg').textContent = text; $('edit-msg').className = 'msg ' + kind; }
+function loadText(text) {
+  try {
+    let d;
+    try { d = JSON.parse(text); } catch (e) { throw new Error(t('notJson')); }
+    const lv = cleanLevel(d);
+    K.validateLevel(d);
+    mine = lv;
+    renderEditor();
+    editMsg(t('loaded'), 'ok');
+  } catch (e) { editMsg(e.message, 'err'); }
+}
+$('savefile').onclick = async () => {
+  const name = mine.id + '.json', text = JSON.stringify(mine, null, 2);
+  try {
+    if (window.claude) {  // the Claude artifact viewer blocks download links, but can save files itself
+      await (await window.claude.use('downloads')).save({ filename: name, data: text });
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    editMsg(t('fileSaved'), 'ok');
+  } catch (e) { if (!(e && e.code === 'declined')) editMsg(t('noSave'), 'err'); }
+};
+$('openfile').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) loadText(await file.text());
+};
 $('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('json').value); $('edit-msg').textContent = t('copied'); }
+  try { await navigator.clipboard.writeText($('json').value); editMsg(t('copied'), 'ok'); }
   catch (e) { $('json').select(); }
 };
-$('load').onclick = () => {
-  try {
-    const d = JSON.parse($('json').value);
-    K.validateLevel(d);
-    mine = { id: 'MINE', name: d.name || 'My level', width: d.width, height: d.height, colors: d.colors, moves: d.moves, grid: d.grid.slice(), goals: d.goals.map(g => Object.assign({}, g)) };
-    renderEditor();
-    $('edit-msg').textContent = t('loaded');
-  } catch (e) { $('edit-msg').textContent = e.message; $('edit-msg').className = 'msg err'; }
-};
+$('load').onclick = () => loadText($('json').value);
 
 // --------------------------------------------------------------- playtest
-let worker = null, runStart = 0;
+const AGENTS = ['random', 'greedy', 'mcts50', 'mcts200']; // from weakest to strongest
+const AGENT_NAME = { random: 'Random', greedy: 'Greedy', mcts50: 'MCTS-50', mcts200: 'MCTS-200' };
+const SAMPLE = {"L01":{"greedy":0.97,"mcts1000":1.0,"mcts200":1.0,"mcts50":0.89,"random":0.26},"L02":{"greedy":0.9,"mcts1000":1.0,"mcts200":0.97,"mcts50":0.83,"random":0.02},"L03":{"greedy":0.9,"mcts1000":1.0,"mcts200":0.99,"mcts50":0.97,"random":0.06},"L04":{"greedy":0.82,"mcts1000":1.0,"mcts200":0.98,"mcts50":0.98,"random":0.01},"L05":{"greedy":0.79,"mcts1000":1.0,"mcts200":0.99,"mcts50":0.78,"random":0.0},"L06":{"greedy":0.66,"mcts1000":1.0,"mcts200":0.99,"mcts50":0.91,"random":0.04},"L07":{"greedy":0.6,"mcts1000":0.95,"mcts200":0.95,"mcts50":0.82,"random":0.01},"L08":{"greedy":0.52,"mcts1000":1.0,"mcts200":0.76,"mcts50":0.5,"random":0.01},"L09":{"greedy":0.55,"mcts1000":0.85,"mcts200":0.72,"mcts50":0.49,"random":0.01},"L10":{"greedy":0.43,"mcts1000":0.65,"mcts200":0.69,"mcts50":0.43,"random":0.0},"L11":{"greedy":0.32,"mcts1000":0.75,"mcts200":0.76,"mcts50":0.54,"random":0.0},"L12":{"greedy":0.29,"mcts1000":0.5,"mcts200":0.59,"mcts50":0.53,"random":0.02},"L13":{"greedy":0.55,"mcts1000":0.95,"mcts200":0.83,"mcts50":0.61,"random":0.0},"L14":{"greedy":0.79,"mcts1000":1.0,"mcts200":0.96,"mcts50":0.81,"random":0.01},"L15":{"greedy":0.98,"mcts1000":1.0,"mcts200":0.99,"mcts50":0.99,"random":0.16},"L16":{"greedy":0.66,"mcts1000":0.9,"mcts200":0.89,"mcts50":0.73,"random":0.01},"L17":{"greedy":0.54,"mcts1000":0.9,"mcts200":0.75,"mcts50":0.62,"random":0.04},"L18":{"greedy":0.47,"mcts1000":0.85,"mcts200":0.8,"mcts50":0.64,"random":0.04},"L19":{"greedy":0.69,"mcts1000":0.95,"mcts200":0.91,"mcts50":0.66,"random":0.08},"L20":{"greedy":0.36,"mcts1000":0.9,"mcts200":0.8,"mcts50":0.53,"random":0.0},"L21":{"greedy":0.71,"mcts1000":1.0,"mcts200":0.96,"mcts50":0.78,"random":0.0},"L22":{"greedy":0.74,"mcts1000":1.0,"mcts200":0.97,"mcts50":0.94,"random":0.01},"L23":{"greedy":0.86,"mcts1000":1.0,"mcts200":0.98,"mcts50":0.95,"random":0.16},"L24":{"greedy":0.32,"mcts1000":0.7,"mcts200":0.69,"mcts50":0.52,"random":0.02},"L25":{"greedy":0.8,"mcts1000":1.0,"mcts200":0.91,"mcts50":0.81,"random":0.01},"L26":{"greedy":0.29,"mcts1000":0.75,"mcts200":0.63,"mcts50":0.39,"random":0.01},"L27":{"greedy":0.56,"mcts1000":0.85,"mcts200":0.83,"mcts50":0.55,"random":0.0},"L28":{"greedy":0.89,"mcts1000":1.0,"mcts200":1.0,"mcts50":0.98,"random":0.08},"L29":{"greedy":0.25,"mcts1000":0.6,"mcts200":0.59,"mcts50":0.23,"random":0.0},"L30":{"greedy":0.21,"mcts1000":0.65,"mcts200":0.69,"mcts50":0.4,"random":0.0}}; // win rate of every agent on the sample levels (results/, 100 games each)
+// Random and greedy do not look at the move limit, so they play with a very high one and their
+// games answer for every limit. MCTS plans with the moves it has left: its games count for one limit.
+const HIGH = 99, anyLimit = spec => spec === 'random' || spec === 'greedy';
+const levelKey = lv => JSON.stringify([lv.id, lv.width, lv.height, lv.colors, lv.grid, lv.goals]);
+let tested = null;        // what the last playtest measured: { key, limit, high, rows: { agent: [one per game] } }
+let crew = [], crewUrl = ''; // the workers of the running playtest
 const WORKER_SRC = `
 self.onmessage = function (e) {
-  const K = self.Kahin, d = e.data, lv = d.level, HIGH = 99, out = {};
-  let done = 0;
-  const total = d.agents.length * d.runs;
-  for (const spec of d.agents) {
-    const exact = spec === 'random' || spec === 'greedy';
-    const play = exact ? Object.assign({}, lv, { moves: HIGH }) : lv;
-    const rows = [];
-    for (let r = 0; r < d.runs; r++) {
-      const st = K.GameState.fromLevel(play, K.gameSeed(lv.id, r));
-      const ag = K.makeAgent(spec, K.agentSeed(lv.id, spec, r));
-      const traj = [];
-      while (st.status === K.PLAYING) { const m = ag.choose(st); st.applyMove(m[0], m[1]); traj.push(st.progressFraction()); }
-      rows.push({ won: st.status === K.WON, used: st.movesUsed, status: st.status, traj: traj });
-      done++;
-      if (done % 4 === 0 || done === total) postMessage({ type: 'progress', done: done, total: total });
-    }
-    out[spec] = { exact: exact, rows: rows };
-  }
-  postMessage({ type: 'done', out: out });
-};`;
-function stats(entry, limit) {
-  // per-run outcome at the real move limit
-  const runs = entry.rows.map(r => {
-    if (!entry.exact) return { won: r.won, used: r.used, progress: r.traj.length ? r.traj[r.traj.length - 1] : 0 };
-    const won = r.won && r.used <= limit;
-    const used = won ? r.used : Math.min(limit, r.used);
-    const k = Math.min(limit, r.traj.length) - 1;
-    return { won, used, progress: won ? 1 : (k >= 0 ? r.traj[k] : 0) };
+  const K = self.Kahin, d = e.data;
+  let rows = [], sent = Date.now();
+  d.games.forEach(function (g, k) {
+    const level = Object.assign({}, d.level, { moves: g.moves });
+    const st = K.GameState.fromLevel(level, K.gameSeed(level.id, g.run)), agent = K.makeAgent(g.spec, K.agentSeed(level.id, g.spec, g.run));
+    const progress = [];
+    while (st.status === K.PLAYING) { const m = agent.choose(st); st.applyMove(m[0], m[1]); progress.push(st.progressFraction()); }
+    rows.push({ spec: g.spec, run: g.run, won: st.status === K.WON, used: st.movesUsed, progress: progress });
+    if (k === d.games.length - 1 || Date.now() - sent > 60) { postMessage(rows); rows = []; sent = Date.now(); }
   });
-  const n = runs.length, wins = runs.filter(r => r.won).length;
-  const ranked = runs.slice().sort((p, q) => (q.won - p.won) || (p.used - q.used) || (q.progress - p.progress));
-  const k = Math.max(1, Math.ceil(0.05 * n));
-  return { win: wins / n, progress: runs.reduce((s, r) => s + r.progress, 0) / n,
-    best5: ranked.slice(0, k).reduce((s, r) => s + r.used, 0) / k };
+};`;
+function stopTest() {
+  for (const w of crew) w.terminate();
+  if (crew.length) { URL.revokeObjectURL(crewUrl); $('prog-text').textContent = t('stopped'); }
+  crew = [];
+  $('run').disabled = false; $('stop').disabled = true;
 }
-function band(p) { return p >= .9 ? 0 : p >= .7 ? 1 : p >= .45 ? 2 : p >= .2 ? 3 : 4; }
-const AGENT_COLOR = { random: '#9b93a3', greedy: '#ff5a4a', mcts50: '#2c2037' };
-let lastOut = null;
-function renderResults(out) {
-  lastOut = out;
-  const box = $('results');
-  if (!out) { box.innerHTML = ''; return; }
-  const lv = levelNow(), limit = lv.moves;
-  const specs = Object.keys(out);
-  const st = {};
-  for (const s of specs) st[s] = stats(out[s], limit);
-  const ref = st.greedy || st[specs[specs.length - 1]];
-  const bd = band(ref.win);
-  let html = `<div class="verdict"><b>${t('bands')[bd]}</b><span class="small">${t('verdict')} · ${t('verdictNote')}</span></div>`;
-  html += `<p class="small" style="margin:10px 0 0">${t('winAt')(limit)}</p><div class="bars">`;
-  for (const s of specs) {
-    const v = st[s].win;
-    html += `<div class="bar"><span>${s === 'mcts50' ? 'MCTS-50' : s[0].toUpperCase() + s.slice(1)}</span><div class="track"><i style="width:${(v * 100).toFixed(1)}%;background:${AGENT_COLOR[s] || '#555'}"></i></div><output>${Math.round(v * 100)}%</output></div>`;
-  }
-  html += '</div>';
-  html += `<table><thead><tr><th>${t('colAgent')}</th><th>${t('colWin')}</th><th>${t('colProg')}</th><th>${t('colBest')}</th></tr></thead><tbody>`;
-  for (const s of specs) html += `<tr><td>${s}</td><td>${(st[s].win * 100).toFixed(0)}%</td><td>${(st[s].progress * 100).toFixed(0)}%</td><td>${st[s].best5.toFixed(1)}</td></tr>`;
-  html += `</tbody></table><p class="small">${t('best5')}</p>`;
-  if (out.greedy) {
-    const need = out.greedy.rows.map(r => r.won ? r.used : Infinity);
-    const finite = need.filter(Number.isFinite);
-    html += `<h3 style="margin-top:16px">${t('needTitle')}</h3><div class="hist"><svg id="histsvg"></svg></div><p class="small">${t('needNote')}</p>`;
-    html += `<p style="margin:12px 0 4px;font-weight:600">${t('suggest')}</p><table><thead><tr><th>${t('target')}</th><th>${t('limit')}</th></tr></thead><tbody>`;
-    for (const target of [0.3, 0.5, 0.7, 0.9]) {
-      const sorted = finite.slice().sort((a, b) => a - b), idx = Math.ceil(target * need.length) - 1;
-      const L = idx < sorted.length ? sorted[idx] : null;
-      html += `<tr><td>${Math.round(target * 100)}%</td><td>${L === null ? t('never') : L}</td></tr>`;
-    }
-    html += '</tbody></table>';
-    box.innerHTML = html + `<p class="small" style="margin-top:10px">${t('sameSeeds')}</p>`;
-    drawHist(need, limit);
-  } else {
-    box.innerHTML = html;
-  }
-}
-function drawHist(need, limit) {
-  const svg = $('histsvg');
-  if (!svg) return;
-  const draw = () => {
-    const W = svg.clientWidth, H = svg.clientHeight;
-    if (!W) return;
-    const finite = need.filter(Number.isFinite);
-    const maxM = Math.max(limit + 2, ...finite, 10);
-    const counts = new Array(maxM + 1).fill(0);
-    for (const v of finite) counts[v]++;
-    const top = Math.max(1, ...counts), bw = W / (maxM + 1), pad = 18;
-    let s = '';
-    counts.forEach((c, m) => {
-      if (!c) return;
-      const h = (H - pad - 6) * c / top;
-      s += `<rect x="${(m * bw + 1).toFixed(1)}" y="${(H - pad - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${m <= limit ? '#ff5a4a' : '#c9c1d1'}"/>`;
-    });
-    const lx = (limit + 1) * bw;
-    s += `<line x1="${lx}" x2="${lx}" y1="0" y2="${H - pad}" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>`;
-    const step = W < 380 ? 10 : 5;
-    for (let m = 0; m <= maxM; m += step) s += `<text x="${(m * bw + bw / 2).toFixed(1)}" y="${H - 3}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">${m}</text>`;
-    svg.innerHTML = s;
-  };
-  const ro = new ResizeObserver(draw);
-  ro.observe(svg);
-  draw();
-}
+$('stop').onclick = stopTest;
 $('run').onclick = () => {
-  const agents = [];
-  if ($('a-random').checked) agents.push('random');
-  if ($('a-greedy').checked) agents.push('greedy');
-  if ($('a-mcts').checked) agents.push('mcts50');
+  const lv = levelNow(), agents = AGENTS.filter(s => $('a-' + s).checked), runs = +$('runs').value;
   if (!agents.length) { $('prog-text').textContent = t('noAgent'); return; }
-  const lv = levelNow();
   if (current < 0 && !validateMine()) { $('prog-text').textContent = $('edit-msg').textContent; return; }
-  if (worker) worker.terminate();
-  const src = $('kahin-core').textContent + '\n' + WORKER_SRC;
-  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-  runStart = performance.now();
+  stopTest();
+  const high = Math.max(HIGH, lv.moves), result = { key: levelKey(lv), limit: lv.moves, high, rows: {} }, games = [];
+  for (const spec of agents) {
+    result.rows[spec] = [];
+    for (let run = 0; run < runs; run++) games.push({ spec, run, moves: anyLimit(spec) ? high : lv.moves });
+  }
+  tested = null;
+  renderResults();
   $('run').disabled = true; $('stop').disabled = false;
   $('prog').style.width = '0%';
-  renderResults(null);
-  worker.onmessage = e => {
-    const d = e.data;
-    if (d.type === 'progress') {
-      $('prog').style.width = (100 * d.done / d.total).toFixed(1) + '%';
-      $('prog-text').textContent = t('running')(d.done, d.total);
-    } else {
-      $('prog-text').textContent = t('doneIn')(((performance.now() - runStart) / 1000).toFixed(1));
-      $('run').disabled = false; $('stop').disabled = true;
-      worker.terminate(); worker = null;
-      renderResults(d.out);
+  $('prog-text').textContent = t('running')(0, games.length);
+  // the games do not depend on each other, so a few workers share them; the results stay the same
+  const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), start = performance.now();
+  crewUrl = URL.createObjectURL(new Blob([$('kahin-core').textContent + '\n' + WORKER_SRC], { type: 'text/javascript' }));
+  let done = 0;
+  for (let w = 0; w < size; w++) {
+    const worker = new Worker(crewUrl);
+    crew.push(worker);
+    worker.onmessage = e => {
+      if (!crew.includes(worker)) return;     // stopped in the meantime
+      for (const r of e.data) result.rows[r.spec][r.run] = r;
+      done += e.data.length;
+      $('prog').style.width = (100 * done / games.length).toFixed(1) + '%';
+      $('prog-text').textContent = t('running')(done, games.length);
+      if (done < games.length) return;
+      stopTest();
+      tested = result;
+      $('prog-text').textContent = t('doneIn')(num((performance.now() - start) / 1000));
+      renderResults();
+    };
+    worker.onerror = e => { stopTest(); $('prog-text').textContent = e.message; };
+    worker.postMessage({ level: lv, games: games.filter((_, k) => k % size === w) });
+  }
+};
+
+// One game under a move limit: a win counts when it came in time.
+function outcome(r, limit) {
+  const won = r.won && r.used <= limit, used = Math.min(limit, r.used);
+  return { won, used, progress: won ? 1 : used ? r.progress[used - 1] : 0 };
+}
+function stats(rows, limit) {
+  const runs = rows.map(r => outcome(r, limit)), n = runs.length, wins = runs.filter(r => r.won).length;
+  runs.sort((p, q) => (q.won - p.won) || (p.used - q.used) || (q.progress - p.progress));
+  const k = Math.max(1, Math.ceil(0.05 * n));
+  return { win: wins / n, range: wilson(wins, n), progress: runs.reduce((s, r) => s + r.progress, 0) / n,
+    best5: runs.slice(0, k).reduce((s, r) => s + r.used, 0) / k };
+}
+// 95% Wilson interval of a win rate
+function wilson(wins, n) {
+  const z = 1.96, p = wins / n, d = 1 + z * z / n, mid = (p + z * z / (2 * n)) / d;
+  const half = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, mid - half), Math.min(1, mid + half)];
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const whole = v => Math.round(v * 100), pct = v => lang === 'tr' ? `%${whole(v)}` : `${whole(v)}%`;
+const num = v => lang === 'tr' ? v.toFixed(1).replace('.', ',') : v.toFixed(1);
+function band(p) { return p >= .9 ? 0 : p >= .7 ? 1 : p >= .45 ? 2 : p >= .2 ? 3 : 4; }
+let charts = [];          // draw functions of the charts on the page
+function renderResults() {
+  const box = $('results'), lv = levelNow(), limit = lv.moves;
+  charts = [];
+  if (!tested || tested.key !== levelKey(lv) || limit > tested.high) { box.innerHTML = ''; return; }
+  const all = AGENTS.filter(s => tested.rows[s]), specs = all.filter(s => anyLimit(s) || limit === tested.limit);
+  const st = Object.fromEntries(specs.map(s => [s, stats(tested.rows[s], limit)]));
+  let html = '';
+  if (st.greedy) html += `<div class="verdict"><b>${t('bands')[band(st.greedy.win)]}</b><span class="small">${t('verdict')} · ${t('verdictNote')}</span></div>`;
+  const ref = st.greedy ? 'greedy' : specs[specs.length - 1];
+  if (specs.length) {
+    html += `<p class="small" style="margin:10px 0 0">${t('winAt')(limit)}</p><div class="bars">`;
+    for (const s of specs) html += `<div class="bar${s === ref ? ' ref' : ''}"><span>${AGENT_NAME[s]}</span><div class="track"><i style="width:${(st[s].win * 100).toFixed(1)}%"></i></div><output>${pct(st[s].win)}</output></div>`;
+    html += `</div><table><thead><tr><th>${t('colAgent')}</th><th>${t('colWin')}</th><th>${t('colRange')}</th><th>${t('colProg')}</th><th>${t('colBest')}</th></tr></thead><tbody>`;
+    for (const s of specs) html += `<tr><td>${AGENT_NAME[s]}</td><td>${pct(st[s].win)}</td><td>${st[s].range.map(whole).join('–')}</td><td>${pct(st[s].progress)}</td><td>${num(st[s].best5)}</td></tr>`;
+    html += `</tbody></table><p class="small">${t('best5')}</p>`;
+  }
+  if (specs.length < all.length) html += `<p class="small">${t('otherLimit')}</p>`;
+  // where the level stands among the sample levels
+  const others = LEVELS.filter(l => l.id !== lv.id && ref && SAMPLE[l.id] && SAMPLE[l.id][ref] !== undefined).map(l => ({ name: `${l.id} ${l.name}`, win: SAMPLE[l.id][ref] }));
+  if (others.length) {
+    const win = st[ref].win, easier = others.filter(o => whole(o.win) > whole(win)).length, harder = others.filter(o => whole(o.win) < whole(win)).length;
+    const near = others.slice().sort((p, q) => Math.abs(p.win - win) - Math.abs(q.win - win)).slice(0, 3);
+    const order = others.concat({ name: `${t('thisLevel')} (${lv.id})`, win, ours: true }).sort((p, q) => q.win - p.win);
+    html += `<h3 class="split">${t('compare')(AGENT_NAME[ref])}</h3><p>${t('rank')(others.length, easier, harder, others.length - easier - harder)}</p>`;
+    html += `<div class="chart" id="strip"></div><p class="small">${t('nearest')} ${near.map(o => `${esc(o.name)} (${pct(o.win)})`).join(', ')}</p>`;
+    html += `<details><summary>${t('order')}</summary><table><thead><tr><th>${t('colLevel')}</th><th>${t('colWin')}</th></tr></thead><tbody>`;
+    html += order.map(o => `<tr${o.ours ? ' class="ours"' : ''}><td>${esc(o.name)}</td><td>${pct(o.win)}</td></tr>`).join('') + '</tbody></table></details>';
+    charts.push(() => drawStrip($('strip'), others, win, st[ref].range, AGENT_NAME[ref]));
+  }
+  if (st.greedy) {
+    const need = tested.rows.greedy.map(r => r.won ? r.used : Infinity).sort((p, q) => p - q);
+    html += `<h3 class="split">${t('needTitle')}</h3><div class="chart" id="hist"></div><p class="small">${t('needNote')}</p>`;
+    html += `<p style="margin:12px 0 4px;font-weight:600">${t('suggest')}</p><table><thead><tr><th>${t('target')}</th><th>${t('limit')}</th></tr></thead><tbody>`;
+    for (const target of [0.3, 0.5, 0.7, 0.9]) {
+      const L = need[Math.ceil(target * need.length) - 1];
+      const use = current < 0 && L !== Infinity && L !== limit ? ` <button class="btn alt sm" data-limit="${L}">${t('use')}</button>` : '';
+      html += `<tr><td>${pct(target)}</td><td>${L === Infinity ? t('never') : L}${use}</td></tr>`;
     }
+    html += `</tbody></table><p class="small" style="margin-top:10px">${t('sameSeeds')}</p>`;
+    charts.push(() => drawHist($('hist'), need, limit));
+  }
+  box.innerHTML = html;
+  charts.forEach(draw => draw());
+}
+$('results').addEventListener('click', e => { // a suggested move limit for my level
+  const b = e.target.closest('button[data-limit]');
+  if (!b) return;
+  mine.moves = +b.dataset.limit;
+  keepMine();
+  startLevel(true);
+  renderResults();
+  $('prog-text').textContent = t('used')(mine.moves);
+});
+
+// ---------------------------------------------------------------- charts
+let chartWidth = 0;
+new ResizeObserver(() => {
+  const w = $('results').clientWidth;         // 0 while the tab is hidden; nothing is drawn then
+  if (w !== chartWidth) { chartWidth = w; charts.forEach(draw => draw()); }
+}).observe($('results'));
+
+// Puts the drawing into the box, and a tooltip that follows the nearest mark under the pointer.
+// The arrow keys walk through the same marks.
+function showChart(box, height, label, body, marks) {
+  box.innerHTML = `<svg height="${height}" style="height:${height}px" role="img" tabindex="0" aria-label="${esc(label)}">${body}</svg><div class="tip" role="status" hidden></div>`;
+  const svg = box.firstChild, tip = box.lastChild, shapes = svg.querySelectorAll('[data-m]');
+  let at = -1;
+  const show = k => {
+    if (k === at) return;
+    if (at >= 0) shapes[at].classList.remove('on');
+    at = k;
+    tip.hidden = k < 0;
+    if (k < 0) return;
+    const m = marks[k], value = document.createElement('b');
+    shapes[k].classList.add('on');
+    value.textContent = m.value;
+    tip.replaceChildren(value, m.name);
+    const half = tip.offsetWidth / 2;
+    tip.style.left = Math.max(half, Math.min(box.clientWidth - half, m.x)) + 'px';
+    tip.style.top = m.y - 9 + 'px';
   };
-  worker.onerror = e => { $('prog-text').textContent = e.message; $('run').disabled = false; $('stop').disabled = true; };
-  worker.postMessage({ level: JSON.parse(JSON.stringify(lv)), agents, runs: +$('runs').value });
-};
-$('stop').onclick = () => {
-  if (worker) { worker.terminate(); worker = null; }
-  $('run').disabled = false; $('stop').disabled = true;
-  $('prog-text').textContent = t('stopped');
-};
+  svg.addEventListener('pointermove', e => {
+    const r = svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = -1, far = 24 * 24;
+    marks.forEach((m, k) => { const d = (m.x - x) ** 2 + (m.tall ? 0 : (m.y - y) ** 2); if (d < far) { far = d; best = k; } });
+    show(best);
+  });
+  svg.addEventListener('pointerleave', () => show(-1));
+  svg.addEventListener('blur', () => show(-1));
+  svg.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    show(at < 0 ? 0 : (at + (e.key === 'ArrowRight' ? 1 : marks.length - 1)) % marks.length);
+  });
+}
+// Every sample level as a dot on the win rate axis, this level above them with its 95% range.
+function drawStrip(box, others, win, range, agent) {
+  const W = box.clientWidth, R = 5, STEP = 12, LANE = 46;
+  if (!W) return;
+  const x = p => 14 + p * (W - 28), dots = others.slice().sort((p, q) => p.win - q.win).map(o => ({ o, x: x(o.win), row: 0 }));
+  dots.forEach((d, k) => { while (dots.some((e, j) => j < k && e.row === d.row && d.x - e.x < STEP)) d.row++; });
+  const base = LANE + STEP * (1 + Math.max(...dots.map(d => d.row))), y = d => base - R - 3 - STEP * d.row, mx = x(win);
+  let s = `<line class="axis" x1="${x(0)}" x2="${x(1)}" y1="${base}" y2="${base}"/><line class="axis" x1="${mx}" x2="${mx}" y1="26" y2="${base}"/>`;
+  for (const p of [0, .25, .5, .75, 1]) s += `<text x="${x(p)}" y="${base + 16}" text-anchor="middle">${pct(p)}</text>`;
+  dots.forEach((d, k) => { s += `<circle class="quiet" data-m="${k}" cx="${d.x.toFixed(1)}" cy="${y(d)}" r="${R}"/>`; });
+  s += `<line class="range" x1="${x(range[0])}" x2="${x(range[1])}" y1="26" y2="26"/><circle class="ours" data-m="${dots.length}" cx="${mx}" cy="26" r="7"/>`;
+  const anchor = mx < 70 ? 'start' : mx > W - 70 ? 'end' : 'middle', lx = anchor === 'start' ? x(0) - 7 : anchor === 'end' ? x(1) + 7 : mx;
+  s += `<text class="strong" x="${lx}" y="12" text-anchor="${anchor}">${t('thisLevel')} ${pct(win)}</text>`;
+  const marks = dots.map(d => ({ x: d.x, y: y(d), value: pct(d.o.win), name: d.o.name }));
+  marks.push({ x: mx, y: 26, value: pct(win), name: `${t('thisLevel')}, ${t('colRange')} ${range.map(whole).join('–')}` });
+  showChart(box, base + 22, `${t('compare')(agent)}: ${t('thisLevel')} ${pct(win)}`, s, marks);
+}
+// How many moves the won games took; what lies beyond the limit is quiet.
+function drawHist(box, need, limit) {
+  const W = box.clientWidth, H = 150, PAD = 20, TOP = 18;
+  if (!W) return;
+  const won = need.filter(Number.isFinite), max = Math.max(limit + 2, 10, ...won), counts = new Array(max + 1).fill(0);
+  for (const v of won) counts[v]++;
+  const top = Math.max(1, ...counts), bw = W / (max + 1), marks = [], lx = (limit + 1) * bw, left = lx > W - 80;
+  let s = `<line class="axis" x1="0" x2="${W}" y1="${H - PAD}" y2="${H - PAD}"/>`;
+  counts.forEach((c, m) => {
+    if (!c) return;
+    const h = (H - PAD - TOP) * c / top, w = Math.max(1, Math.min(24, bw - 2)), x = m * bw + (bw - w) / 2, y = H - PAD - h, r = Math.min(4, w / 2, h);
+    s += `<path class="${m <= limit ? 'ours' : 'quiet'}" data-m="${marks.length}" d="M${x.toFixed(1)} ${H - PAD}v${(r - h).toFixed(1)}q0 ${-r} ${r} ${-r}h${(w - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}v${(h - r).toFixed(1)}z"/>`;
+    marks.push({ x: m * bw + bw / 2, y, tall: true, value: t('inMoves')(m, c), name: '' });
+  });
+  s += `<line class="limit" x1="${lx}" x2="${lx}" y1="0" y2="${H - PAD}"/><text x="${left ? lx - 6 : lx + 6}" y="10" text-anchor="${left ? 'end' : 'start'}">${t('limit')} ${limit}</text>`;
+  for (let m = 0, step = W < 380 ? 10 : 5; m <= max; m += step) s += `<text x="${(m * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle">${m}</text>`;
+  showChart(box, H, t('needTitle'), s, marks);
+}
 
 // ---------------------------------------------------------------- legend, language
 function renderLegend() {
@@ -1606,11 +2075,16 @@ function applyLang() {
   $('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
   $('lang-tr').setAttribute('aria-pressed', String(lang === 'tr'));
   for (const el of document.querySelectorAll('[data-t]')) { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; }
+  for (const el of document.querySelectorAll('[data-l]')) el.setAttribute('aria-label', t(el.dataset.l));
+  labelBoard();
+  $('watch').textContent = t(watched ? 'unwatch' : 'watch');
+  $('play-msg').textContent = $('prog-text').textContent = '';
   renderLegend();
   renderLevelStrip();
-  if (state) { $('lv-name').textContent = current < 0 ? t('mine') : `${levelNow().id} · ${levelNow().name}`; $('lv-desc').textContent = describe(levelNow()); }
+  nameLevel();
   if (tab === 'edit') renderEditor();
-  if (lastOut) renderResults(lastOut);
+  else if (!state) startLevel(true);          // says again why the level cannot start
+  renderResults();
   if ($('banner').classList.contains('show')) endBanner();
 }
 $('lang-en').onclick = () => { lang = 'en'; store.set('lang', lang); applyLang(); };
@@ -1619,7 +2093,7 @@ const savedLang = store.get('lang');
 if (savedLang === 'en' || savedLang === 'tr') lang = savedLang;
 startLevel();
 applyLang();
-self.__kahinLab = { get busy() { return busy; } };
+self.__kahinLab = { K, LEVELS, SAMPLE, get busy() { return busy; }, get state() { return state; }, get mine() { return mine; }, get tested() { return tested; }, get watched() { return watched; } };
 }
 </script>
 </body>

@@ -6,173 +6,207 @@ namespace Kahin.Core
     // Move resolution: matching, specials, hits, gravity, refill, shuffle (docs/RULES.md §4-9).
     public sealed partial class GameState
     {
-        sealed class Run
+        /// <summary>Three or more cells of one color next to each other in a row or a column.</summary>
+        struct Run
         {
-            public int[] Cells;
             public bool Horizontal;
+            public int Line; // the row of a horizontal run, the column of a vertical one
+            public int From; // position of the first cell in that line
+            public int Length;
+            public int Parent; // union-find over the runs that share a cell
         }
 
-        sealed class Group
+        /// <summary>Runs that share cells. Its cells are GroupCells[First .. First + Count), ascending.</summary>
+        struct Group
         {
-            public List<int> Cells;
-            public List<int> Inter;
+            public int First;
+            public int Count;
+            public int Inter; // the smallest cell in both a horizontal and a vertical run, or -1
             public int Color;
             public bool HasH;
             public bool HasV;
             public bool FourHorizontal;
             public int MaxLen;
+            public SpecialKind Special; // what it creates, and where
+            public int Anchor;
         }
 
-        void Cascade(int swapA, int swapB, MoveResult res)
+        /// <summary>
+        /// Working memory for scans and moves, so that playing allocates nothing. Every state has
+        /// its own, so clones can be played on different threads.
+        /// </summary>
+        sealed class Work
         {
-            bool first = true;
+            public readonly ulong[] ColorRows; // see GameState.Scan.cs
+            public readonly ulong[] SpecialRows;
+            public readonly Run[] Runs;
+            public readonly Group[] Groups;
+            public readonly int[] GroupCells;
+            public readonly bool[] IsHit; // the cells hit in this wave, as marks and as a list
+            public readonly int[] Hits;
+            public int HitCount;
+            public readonly bool[] IsTriggered; // the same for the specials that fire, first in first out
+            public readonly int[] Queue;
+            public int QueueCount;
+            public readonly int[] ColorCounts;
+
+            public Work(int height, int n, int numColors)
+            {
+                ColorRows = new ulong[height + 5];
+                SpecialRows = new ulong[height + 1];
+                Runs = new Run[2 * n / 3 + 1]; // a run has at least 3 cells, a cell is in at most 2 runs
+                Groups = new Group[n / 3 + 1];
+                GroupCells = new int[n];
+                IsHit = new bool[n];
+                Hits = new int[n];
+                IsTriggered = new bool[n];
+                Queue = new int[n];
+                ColorCounts = new int[numColors];
+            }
+
+            public void StartWave()
+            {
+                Array.Clear(IsHit, 0, IsHit.Length);
+                Array.Clear(IsTriggered, 0, IsTriggered.Length);
+                HitCount = 0;
+                QueueCount = 0;
+            }
+        }
+
+        Work Buffers
+        {
+            get { return work ?? (work = new Work(Height, N, NumColors)); }
+        }
+
+        void Cascade(Work k, int swapA, int swapB, MoveResult res)
+        {
             while (true)
             {
-                List<Group> groups = FindGroups();
-                if (groups.Count == 0) return;
-                bool useSwap = first && swapA >= 0;
-                Wave(groups, useSwap ? swapA : -1, useSwap ? swapB : -1, res);
-                first = false;
+                int groups = FindGroups(k);
+                if (groups == 0) return;
+                Wave(k, groups, swapA, swapB, res);
+                swapA = -1; // the swapped cells only count in the first wave
+                swapB = -1;
                 if (res.Waves > MaxWavesPerMove) throw new InvalidOperationException("cascade did not settle");
             }
         }
 
-        List<Group> FindGroups()
+        /// <summary>Fills k.Groups, ordered by their smallest cell, and returns how many there are.</summary>
+        int FindGroups(Work k)
         {
             int w = Width;
             int h = Height;
-            var runs = new List<Run>();
+            bool packed = CanPack;
+            int rowsWithRun = 0;
+            ulong columnsWithRun = 0;
+            if (packed)
+            {
+                PackRows(k);
+                if (!ScanRuns(k, out rowsWithRun, out columnsWithRun)) return 0; // every cascade ends here
+            }
+            Run[] runs = k.Runs;
+            int runCount = 0;
             for (int y = 0; y < h; y++)
             {
-                int row = y * w;
-                int x = 0;
-                while (x < w)
-                {
-                    int c = Colors[row + x];
-                    if (c < 0)
-                    {
-                        x++;
-                        continue;
-                    }
-                    int x2 = x + 1;
-                    while (x2 < w && Colors[row + x2] == c) x2++;
-                    if (x2 - x >= 3)
-                    {
-                        var cells = new int[x2 - x];
-                        for (int k = x; k < x2; k++) cells[k - x] = row + k;
-                        runs.Add(new Run { Cells = cells, Horizontal = true });
-                    }
-                    x = x2;
-                }
+                if (!packed || (rowsWithRun >> y & 1) != 0) runCount = AddRuns(runs, runCount, true, y);
             }
+            int firstVertical = runCount;
             for (int x = 0; x < w; x++)
             {
-                int y = 0;
-                while (y < h)
-                {
-                    int c = Colors[y * w + x];
-                    if (c < 0)
-                    {
-                        y++;
-                        continue;
-                    }
-                    int y2 = y + 1;
-                    while (y2 < h && Colors[y2 * w + x] == c) y2++;
-                    if (y2 - y >= 3)
-                    {
-                        var cells = new int[y2 - y];
-                        for (int k = y; k < y2; k++) cells[k - y] = k * w + x;
-                        runs.Add(new Run { Cells = cells, Horizontal = false });
-                    }
-                    y = y2;
-                }
+                if (!packed || (columnsWithRun >> x * CellBits & 63) != 0) runCount = AddRuns(runs, runCount, false, x);
             }
-            var groups = new List<Group>();
-            if (runs.Count == 0) return groups;
 
-            int[] parent = new int[runs.Count];
-            for (int r = 0; r < parent.Length; r++) parent[r] = r;
-            int[] owner = new int[N];
-            for (int i = 0; i < N; i++) owner[i] = -1;
-            for (int r = 0; r < runs.Count; r++)
+            // Only a horizontal and a vertical run can share a cell.
+            for (int v = firstVertical; v < runCount; v++)
             {
-                foreach (int cell in runs[r].Cells)
+                for (int r = 0; r < firstVertical; r++)
                 {
-                    int o = owner[cell];
-                    if (o < 0)
-                    {
-                        owner[cell] = r;
-                    }
-                    else
-                    {
-                        int ra = Find(parent, o);
-                        int rb = Find(parent, r);
-                        if (ra != rb) parent[Math.Max(ra, rb)] = Math.Min(ra, rb);
-                    }
+                    bool cross = runs[v].Line >= runs[r].From && runs[v].Line < runs[r].From + runs[r].Length
+                              && runs[r].Line >= runs[v].From && runs[r].Line < runs[v].From + runs[v].Length;
+                    if (!cross) continue;
+                    int ra = Find(runs, r);
+                    int rb = Find(runs, v);
+                    if (ra != rb) runs[Math.Max(ra, rb)].Parent = Math.Min(ra, rb);
                 }
             }
 
-            var byRoot = new Dictionary<int, List<int>>();
-            var rootOrder = new List<int>();
-            for (int r = 0; r < runs.Count; r++)
+            int[] cells = k.GroupCells;
+            int used = 0;
+            int groupCount = 0;
+            for (int root = 0; root < runCount; root++)
             {
-                int root = Find(parent, r);
-                List<int> ids;
-                if (!byRoot.TryGetValue(root, out ids))
+                if (runs[root].Parent != root) continue;
+                var g = new Group { First = used, Inter = -1 };
+                for (int r = root; r < runCount; r++)
                 {
-                    ids = new List<int>();
-                    byRoot[root] = ids;
-                    rootOrder.Add(root);
-                }
-                ids.Add(r);
-            }
-
-            foreach (int root in rootOrder)
-            {
-                var g = new Group();
-                var cellSet = new HashSet<int>();
-                var hCells = new HashSet<int>();
-                var vCells = new HashSet<int>();
-                foreach (int r in byRoot[root])
-                {
+                    if (Find(runs, r) != root) continue;
                     Run run = runs[r];
-                    foreach (int cell in run.Cells)
+                    for (int j = run.From; j < run.From + run.Length; j++)
                     {
-                        cellSet.Add(cell);
-                        if (run.Horizontal) hCells.Add(cell);
-                        else vCells.Add(cell);
+                        int cell = run.Horizontal ? run.Line * w + j : j * w + run.Line;
+                        int at = used;
+                        while (at > g.First && cells[at - 1] > cell) at--;
+                        if (at > g.First && cells[at - 1] == cell)
+                        {
+                            if (g.Inter < 0 || cell < g.Inter) g.Inter = cell; // already there: two runs cross here
+                            continue;
+                        }
+                        for (int m = used; m > at; m--) cells[m] = cells[m - 1];
+                        cells[at] = cell;
+                        used++;
                     }
                     if (run.Horizontal) g.HasH = true;
                     else g.HasV = true;
-                    if (run.Cells.Length > g.MaxLen) g.MaxLen = run.Cells.Length;
-                    if (run.Cells.Length == 4) g.FourHorizontal = run.Horizontal;
+                    if (run.Length > g.MaxLen) g.MaxLen = run.Length;
+                    if (run.Length == 4) g.FourHorizontal = run.Horizontal;
                 }
-                g.Cells = new List<int>(cellSet);
-                g.Cells.Sort();
-                g.Inter = new List<int>();
-                foreach (int cell in hCells)
+                g.Count = used - g.First;
+                g.Color = Colors[cells[g.First]];
+                int slot = groupCount++;
+                while (slot > 0 && cells[k.Groups[slot - 1].First] > cells[g.First])
                 {
-                    if (vCells.Contains(cell)) g.Inter.Add(cell);
+                    k.Groups[slot] = k.Groups[slot - 1];
+                    slot--;
                 }
-                g.Inter.Sort();
-                g.Color = Colors[g.Cells[0]];
-                groups.Add(g);
+                k.Groups[slot] = g;
             }
-            groups.Sort((p, q) => p.Cells[0].CompareTo(q.Cells[0]));
-            return groups;
+            return groupCount;
         }
 
-        static int Find(int[] parent, int r)
+        /// <summary>Adds the runs of one row or column and returns the new number of runs.</summary>
+        int AddRuns(Run[] runs, int count, bool horizontal, int line)
         {
-            while (parent[r] != r)
+            int[] colors = Colors;
+            int start = horizontal ? line * Width : line;
+            int step = horizontal ? 1 : Width;
+            int length = horizontal ? Width : Height;
+            int from = 0;
+            while (from < length)
             {
-                parent[r] = parent[parent[r]];
-                r = parent[r];
+                int c = colors[start + from * step];
+                int to = from + 1;
+                while (to < length && colors[start + to * step] == c) to++;
+                if (c >= 0 && to - from >= 3)
+                {
+                    runs[count] = new Run { Horizontal = horizontal, Line = line, From = from, Length = to - from, Parent = count };
+                    count++;
+                }
+                from = to;
+            }
+            return count;
+        }
+
+        static int Find(Run[] runs, int r)
+        {
+            while (runs[r].Parent != r)
+            {
+                runs[r].Parent = runs[runs[r].Parent].Parent;
+                r = runs[r].Parent;
             }
             return r;
         }
 
-        static SpecialKind SpecialFor(Group g)
+        static SpecialKind SpecialFor(in Group g)
         {
             if (g.MaxLen >= 5) return SpecialKind.ColorBomb;
             if (g.HasH && g.HasV) return SpecialKind.Bomb;
@@ -180,50 +214,67 @@ namespace Kahin.Core
             return SpecialKind.None;
         }
 
-        int Anchor(Group g, SpecialKind special, int swapA, int swapB)
+        int Anchor(Work k, in Group g, int swapA, int swapB)
         {
+            int[] cells = k.GroupCells;
             if (swapA >= 0)
             {
-                if (g.Cells.Contains(swapA)) return swapA;
-                if (g.Cells.Contains(swapB)) return swapB;
+                if (Array.IndexOf(cells, swapA, g.First, g.Count) >= 0) return swapA;
+                if (Array.IndexOf(cells, swapB, g.First, g.Count) >= 0) return swapB;
             }
-            if (special == SpecialKind.Bomb) return g.Inter[0];
-            int best = g.Cells[0];
-            int by = best / Width;
-            int bx = best % Width;
-            foreach (int c in g.Cells)
+            if (g.Special == SpecialKind.Bomb) return g.Inter;
+            // The first cell of the lowest row: the cells are ascending, so walk back from the last one.
+            int best = g.First + g.Count - 1;
+            int row = cells[best] / Width;
+            while (best > g.First && cells[best - 1] / Width == row) best--;
+            return cells[best];
+        }
+
+        void Hit(Work k, int i)
+        {
+            if (Kinds[i] == CellKind.Void || k.IsHit[i]) return;
+            k.IsHit[i] = true;
+            k.Hits[k.HitCount++] = i;
+        }
+
+        void Trigger(Work k, int i)
+        {
+            if (Specials[i] == SpecialKind.None || k.IsTriggered[i]) return;
+            k.IsTriggered[i] = true;
+            k.Queue[k.QueueCount++] = i;
+        }
+
+        /// <summary>Hits and triggers every cell of a rectangle (both ends included), cut to the board.</summary>
+        void HitArea(Work k, int x0, int y0, int x1, int y1)
+        {
+            x0 = Math.Max(0, x0);
+            x1 = Math.Min(Width - 1, x1);
+            y1 = Math.Min(Height - 1, y1);
+            for (int y = Math.Max(0, y0); y <= y1; y++)
             {
-                int y = c / Width;
-                int x = c % Width;
-                if (y > by || (y == by && x < bx))
+                for (int i = y * Width + x0; i <= y * Width + x1; i++)
                 {
-                    best = c;
-                    by = y;
-                    bx = x;
+                    Hit(k, i);
+                    Trigger(k, i);
                 }
             }
-            return best;
         }
 
-        void Hit(int i, bool[] hitMark, List<int> hitList)
+        void HitColor(Work k, int color)
         {
-            if (Kinds[i] == CellKind.Void || hitMark[i]) return;
-            hitMark[i] = true;
-            hitList.Add(i);
-        }
-
-        void Trigger(int i, bool[] triggered, Queue<int> queue)
-        {
-            if (Kinds[i] == CellKind.Tile && Specials[i] != SpecialKind.None && !triggered[i])
+            if (color < 0) return;
+            for (int i = 0; i < N; i++)
             {
-                triggered[i] = true;
-                queue.Enqueue(i);
+                if (Colors[i] != color) continue;
+                Hit(k, i);
+                Trigger(k, i);
             }
         }
 
-        int MostCommonColor()
+        int MostCommonColor(Work k)
         {
-            var counts = new int[NumColors];
+            int[] counts = k.ColorCounts;
+            Array.Clear(counts, 0, counts.Length);
             for (int i = 0; i < N; i++)
             {
                 int c = Colors[i];
@@ -242,105 +293,63 @@ namespace Kahin.Core
             return best;
         }
 
-        List<int> Area(int cell)
+        void RunTriggers(Work k, MoveResult res)
         {
-            var cells = new List<int>();
-            int w = Width;
-            int h = Height;
-            int y = cell / w;
-            int x = cell % w;
-            switch (Specials[cell])
+            for (int head = 0; head < k.QueueCount; head++)
             {
-                case SpecialKind.RocketH:
-                    for (int k = y * w; k < y * w + w; k++) cells.Add(k);
-                    break;
-                case SpecialKind.RocketV:
-                    for (int k = x; k < N; k += w) cells.Add(k);
-                    break;
-                case SpecialKind.Bomb:
-                    for (int yy = Math.Max(0, y - 1); yy < Math.Min(h, y + 2); yy++)
-                    {
-                        for (int xx = Math.Max(0, x - 1); xx < Math.Min(w, x + 2); xx++) cells.Add(yy * w + xx);
-                    }
-                    break;
-                case SpecialKind.ColorBomb:
-                    {
-                        int col = MostCommonColor();
-                        cells.Add(cell);
-                        if (col >= 0)
-                        {
-                            for (int i = 0; i < N; i++)
-                            {
-                                if (Colors[i] == col) cells.Add(i);
-                            }
-                        }
+                int cell = k.Queue[head];
+                int y = cell / Width;
+                int x = cell % Width;
+                res.SpecialsTriggered++;
+                switch (Specials[cell])
+                {
+                    case SpecialKind.RocketH:
+                        HitArea(k, 0, y, Width - 1, y);
                         break;
-                    }
+                    case SpecialKind.RocketV:
+                        HitArea(k, x, 0, x, Height - 1);
+                        break;
+                    case SpecialKind.Bomb:
+                        HitArea(k, x - 1, y - 1, x + 1, y + 1);
+                        break;
+                    case SpecialKind.ColorBomb:
+                        Hit(k, cell);
+                        HitColor(k, MostCommonColor(k));
+                        break;
+                }
             }
-            return cells;
         }
 
-        List<int> ComboArea(SpecialKind sa, SpecialKind sb, int b)
+        /// <summary>The area of two swapped rockets or bombs, centered on cell b.</summary>
+        void HitCombo(Work k, SpecialKind sa, SpecialKind sb, int b)
         {
-            int w = Width;
-            int h = Height;
-            int y = b / w;
-            int x = b % w;
-            var cells = new List<int>();
+            int y = b / Width;
+            int x = b % Width;
             if (sa == SpecialKind.Bomb && sb == SpecialKind.Bomb)
             {
-                for (int yy = Math.Max(0, y - 2); yy < Math.Min(h, y + 3); yy++)
-                {
-                    for (int xx = Math.Max(0, x - 2); xx < Math.Min(w, x + 3); xx++) cells.Add(yy * w + xx);
-                }
-                return cells;
+                HitArea(k, x - 2, y - 2, x + 2, y + 2);
+                return;
             }
-            bool bothRockets = sa != SpecialKind.Bomb && sb != SpecialKind.Bomb;
-            int r0 = bothRockets ? y : Math.Max(0, y - 1);
-            int r1 = bothRockets ? y : Math.Min(h - 1, y + 1);
-            int c0 = bothRockets ? x : Math.Max(0, x - 1);
-            int c1 = bothRockets ? x : Math.Min(w - 1, x + 1);
-            for (int r = r0; r <= r1; r++)
-            {
-                for (int k = r * w; k < r * w + w; k++) cells.Add(k);
-            }
-            for (int c = c0; c <= c1; c++)
-            {
-                for (int k = c; k < N; k += w) cells.Add(k);
-            }
-            return cells;
+            int reach = sa == SpecialKind.Bomb || sb == SpecialKind.Bomb ? 1 : 0;
+            HitArea(k, 0, y - reach, Width - 1, y + reach);
+            HitArea(k, x - reach, 0, x + reach, Height - 1);
         }
 
-        void RunTriggers(Queue<int> queue, bool[] triggered, bool[] hitMark, List<int> hitList, MoveResult res)
+        /// <summary>A cell is hit at most once per wave and its hit does not depend on other cells,
+        /// so the index order of docs/RULES.md §6 gives the same result as the order of the list.</summary>
+        void ApplyHits(Work k, MoveResult res)
         {
-            while (queue.Count > 0)
+            for (int h = 0; h < k.HitCount; h++)
             {
-                int c = queue.Dequeue();
-                res.SpecialsTriggered++;
-                foreach (int e in Area(c))
-                {
-                    Hit(e, hitMark, hitList);
-                    Trigger(e, triggered, queue);
-                }
-            }
-        }
-
-        void ApplyHits(List<int> hitList, List<int> adjList, MoveResult res)
-        {
-            var cells = new List<int>(hitList.Count + adjList.Count);
-            cells.AddRange(hitList);
-            cells.AddRange(adjList);
-            cells.Sort();
-            foreach (int i in cells)
-            {
-                CellKind k = Kinds[i];
-                if (k == CellKind.Box || k == CellKind.Stone)
+                int i = k.Hits[h];
+                CellKind kind = Kinds[i];
+                if (kind == CellKind.Box || kind == CellKind.Stone)
                 {
                     res.ObstacleHits++;
                     Hp[i]--;
                     if (Hp[i] <= 0)
                     {
-                        if (k == CellKind.Box) BoxesDestroyed++;
+                        if (kind == CellKind.Box) BoxesDestroyed++;
                         else StonesDestroyed++;
                         Kinds[i] = CellKind.Empty;
                         Hp[i] = 0;
@@ -348,7 +357,7 @@ namespace Kahin.Core
                 }
                 else
                 {
-                    if (k == CellKind.Tile)
+                    if (kind == CellKind.Tile)
                     {
                         int col = Colors[i];
                         if (col >= 0) Cleared[col]++;
@@ -366,91 +375,70 @@ namespace Kahin.Core
             }
         }
 
-        void AddAdjacent(int nb, bool[] hitMark, bool[] adjMark, List<int> adjList)
+        void HitObstacle(Work k, int i)
         {
-            CellKind k = Kinds[nb];
-            if ((k == CellKind.Box || k == CellKind.Stone) && !hitMark[nb] && !adjMark[nb])
-            {
-                adjMark[nb] = true;
-                adjList.Add(nb);
-            }
+            if (Kinds[i] == CellKind.Box || Kinds[i] == CellKind.Stone) Hit(k, i);
         }
 
-        void Wave(List<Group> groups, int swapA, int swapB, MoveResult res)
+        void Wave(Work k, int groupCount, int swapA, int swapB, MoveResult res)
         {
             int w = Width;
-            int h = Height;
-            var plans = new SpecialKind[groups.Count];
-            var anchors = new int[groups.Count];
-            for (int gi = 0; gi < groups.Count; gi++)
+            Group[] groups = k.Groups;
+            int[] cells = k.GroupCells;
+            k.StartWave();
+            for (int gi = 0; gi < groupCount; gi++)
             {
-                plans[gi] = SpecialFor(groups[gi]);
-                anchors[gi] = plans[gi] != SpecialKind.None ? Anchor(groups[gi], plans[gi], swapA, swapB) : -1;
-            }
-            var hitMark = new bool[N];
-            var hitList = new List<int>();
-            var triggered = new bool[N];
-            var queue = new Queue<int>();
-            foreach (Group g in groups)
-            {
-                foreach (int c in g.Cells)
+                ref Group g = ref groups[gi];
+                g.Special = SpecialFor(g);
+                g.Anchor = g.Special != SpecialKind.None ? Anchor(k, g, swapA, swapB) : -1;
+                for (int c = g.First; c < g.First + g.Count; c++)
                 {
-                    Hit(c, hitMark, hitList);
-                    Trigger(c, triggered, queue);
+                    Hit(k, cells[c]);
+                    Trigger(k, cells[c]);
                 }
             }
-            RunTriggers(queue, triggered, hitMark, hitList, res);
-            var adjMark = new bool[N];
-            var adjList = new List<int>();
-            foreach (Group g in groups)
+            RunTriggers(k, res);
+            for (int gi = 0; gi < groupCount; gi++)
             {
-                foreach (int c in g.Cells)
+                for (int c = groups[gi].First; c < groups[gi].First + groups[gi].Count; c++)
                 {
-                    int y = c / w;
-                    int x = c % w;
-                    if (y > 0) AddAdjacent(c - w, hitMark, adjMark, adjList);
-                    if (x > 0) AddAdjacent(c - 1, hitMark, adjMark, adjList);
-                    if (x < w - 1) AddAdjacent(c + 1, hitMark, adjMark, adjList);
-                    if (y < h - 1) AddAdjacent(c + w, hitMark, adjMark, adjList);
+                    int cell = cells[c];
+                    int x = cell % w;
+                    if (cell >= w) HitObstacle(k, cell - w);
+                    if (x > 0) HitObstacle(k, cell - 1);
+                    if (x < w - 1) HitObstacle(k, cell + 1);
+                    if (cell + w < N) HitObstacle(k, cell + w);
                 }
             }
-            ApplyHits(hitList, adjList, res);
-            var created = new List<int>();
-            for (int gi = 0; gi < groups.Count; gi++)
+            ApplyHits(k, res);
+            for (int gi = 0; gi < groupCount; gi++)
             {
-                if (plans[gi] == SpecialKind.None) continue;
-                int a = anchors[gi];
+                SpecialKind special = groups[gi].Special;
+                if (special == SpecialKind.None) continue;
+                int a = groups[gi].Anchor;
                 Kinds[a] = CellKind.Tile;
-                Colors[a] = plans[gi] == SpecialKind.ColorBomb ? -1 : groups[gi].Color;
-                Specials[a] = plans[gi];
+                Colors[a] = special == SpecialKind.ColorBomb ? -1 : groups[gi].Color;
+                Specials[a] = special;
                 res.SpecialsCreated++;
-                created.Add(a);
             }
             GravityRefill();
             res.Waves++;
-            Report(res, hitList, adjList, created);
+            Report(k, groupCount, res);
         }
 
-        void Activation(int a, int b, MoveResult res)
+        void Activation(Work k, int a, int b, MoveResult res)
         {
-            var hitMark = new bool[N];
-            var hitList = new List<int>();
-            var triggered = new bool[N];
-            var queue = new Queue<int>();
+            k.StartWave();
             SpecialKind sa = Specials[a];
             SpecialKind sb = Specials[b];
             if (sa != SpecialKind.None && sb != SpecialKind.None)
             {
                 if (sa == SpecialKind.ColorBomb && sb == SpecialKind.ColorBomb)
                 {
-                    triggered[a] = true;
-                    triggered[b] = true;
+                    k.IsTriggered[a] = true;
+                    k.IsTriggered[b] = true;
                     res.SpecialsTriggered += 2;
-                    for (int i = 0; i < N; i++)
-                    {
-                        Hit(i, hitMark, hitList);
-                        Trigger(i, triggered, queue);
-                    }
+                    HitArea(k, 0, 0, Width - 1, Height - 1);
                 }
                 else if (sa == SpecialKind.ColorBomb || sb == SpecialKind.ColorBomb)
                 {
@@ -458,37 +446,25 @@ namespace Kahin.Core
                     int other = cb == a ? b : a;
                     int color = Colors[other];
                     SpecialKind copy = Specials[other];
-                    triggered[cb] = true;
+                    k.IsTriggered[cb] = true;
                     res.SpecialsTriggered++;
-                    Hit(cb, hitMark, hitList);
-                    triggered[other] = true;
-                    queue.Enqueue(other);
+                    Hit(k, cb);
+                    Trigger(k, other);
                     for (int i = 0; i < N; i++)
                     {
-                        if (i == a || i == b) continue;
-                        if (Kinds[i] == CellKind.Tile && Colors[i] == color)
-                        {
-                            if (Specials[i] == SpecialKind.None) Specials[i] = copy;
-                            if (!triggered[i])
-                            {
-                                triggered[i] = true;
-                                queue.Enqueue(i);
-                            }
-                        }
+                        if (i == a || i == b || Colors[i] != color) continue;
+                        if (Specials[i] == SpecialKind.None) Specials[i] = copy;
+                        Trigger(k, i);
                     }
                 }
                 else
                 {
-                    triggered[a] = true;
-                    triggered[b] = true;
+                    k.IsTriggered[a] = true;
+                    k.IsTriggered[b] = true;
                     res.SpecialsTriggered += 2;
-                    Hit(a, hitMark, hitList);
-                    Hit(b, hitMark, hitList);
-                    foreach (int e in ComboArea(sa, sb, b))
-                    {
-                        Hit(e, hitMark, hitList);
-                        Trigger(e, triggered, queue);
-                    }
+                    Hit(k, a);
+                    Hit(k, b);
+                    HitCombo(k, sa, sb, b);
                 }
             }
             else
@@ -498,48 +474,42 @@ namespace Kahin.Core
                 int tc = Colors[a];
                 Colors[a] = Colors[b];
                 Colors[b] = tc;
-                SpecialKind ts = Specials[a];
-                Specials[a] = Specials[b];
-                Specials[b] = ts;
+                Specials[a] = sb;
+                Specials[b] = sa;
                 if (Specials[other] == SpecialKind.ColorBomb)
                 {
-                    int color = Colors[specialCell];
-                    triggered[other] = true;
+                    k.IsTriggered[other] = true;
                     res.SpecialsTriggered++;
-                    Hit(other, hitMark, hitList);
-                    for (int i = 0; i < N; i++)
-                    {
-                        if (Colors[i] == color)
-                        {
-                            Hit(i, hitMark, hitList);
-                            Trigger(i, triggered, queue);
-                        }
-                    }
+                    Hit(k, other);
+                    HitColor(k, Colors[specialCell]);
                 }
                 else
                 {
-                    triggered[other] = true;
-                    queue.Enqueue(other);
+                    Trigger(k, other);
                 }
             }
-            RunTriggers(queue, triggered, hitMark, hitList, res);
-            var noAdjacent = new List<int>();
-            ApplyHits(hitList, noAdjacent, res);
+            RunTriggers(k, res);
+            ApplyHits(k, res);
             GravityRefill();
             res.Waves++;
-            Report(res, hitList, noAdjacent, new List<int>());
+            Report(k, 0, res);
         }
 
-        void Report(MoveResult res, List<int> hitList, List<int> adjList, List<int> created)
+        void Report(Work k, int groupCount, MoveResult res)
         {
             if (WaveListener == null) return;
-            var hits = new List<int>(hitList);
-            hits.AddRange(adjList);
-            hits.Sort();
+            var hits = new int[k.HitCount];
+            Array.Copy(k.Hits, hits, hits.Length);
+            Array.Sort(hits);
+            var created = new List<int>();
+            for (int gi = 0; gi < groupCount; gi++)
+            {
+                if (k.Groups[gi].Special != SpecialKind.None) created.Add(k.Groups[gi].Anchor);
+            }
             WaveListener(new WaveEvent
             {
                 Index = res.Waves - 1,
-                Hits = hits.ToArray(),
+                Hits = hits,
                 Created = created.ToArray(),
                 Board = Snapshot()
             });
@@ -549,75 +519,45 @@ namespace Kahin.Core
 
         void GravityRefill()
         {
+            CellKind[] kinds = Kinds;
+            int[] colors = Colors;
+            SpecialKind[] specials = Specials;
             int w = Width;
-            int h = Height;
-            var seg = new List<int>(h);
             for (int x = 0; x < w; x++)
             {
-                seg.Clear();
-                bool top = true;
-                for (int y = 0; y < h; y++)
+                // Walk up the column. Every cell between 'free' and i is empty or void; the next
+                // tile drops to 'free'.
+                int free = N - w + x;
+                for (int i = free; i >= 0; i -= w)
                 {
-                    int i = y * w + x;
-                    CellKind k = Kinds[i];
-                    if (k == CellKind.Box || k == CellKind.Stone)
+                    CellKind kind = kinds[i];
+                    if (kind == CellKind.Tile)
                     {
-                        Settle(seg, top);
-                        seg.Clear();
-                        top = false;
+                        while (kinds[free] == CellKind.Void) free -= w;
+                        if (free != i)
+                        {
+                            kinds[free] = CellKind.Tile;
+                            colors[free] = colors[i];
+                            specials[free] = specials[i];
+                            kinds[i] = CellKind.Empty;
+                            colors[i] = -1;
+                            specials[i] = SpecialKind.None;
+                        }
+                        free -= w;
                     }
-                    else if (k != CellKind.Void)
+                    else if (kind == CellKind.Box || kind == CellKind.Stone)
                     {
-                        seg.Add(i);
+                        free = i - w; // nothing falls through a blocker
                     }
                 }
-                Settle(seg, top);
-            }
-        }
-
-        void Settle(List<int> seg, bool refill)
-        {
-            if (seg.Count == 0) return;
-            int tileCount = 0;
-            foreach (int i in seg)
-            {
-                if (Kinds[i] == CellKind.Tile) tileCount++;
-            }
-            int empties = seg.Count - tileCount;
-            if (empties == 0) return;
-            var tileColors = new int[tileCount];
-            var tileSpecials = new SpecialKind[tileCount];
-            int t = 0;
-            foreach (int i in seg)
-            {
-                if (Kinds[i] != CellKind.Tile) continue;
-                tileColors[t] = Colors[i];
-                tileSpecials[t] = Specials[i];
-                t++;
-            }
-            for (int k = 0; k < seg.Count; k++)
-            {
-                int cell = seg[k];
-                if (k < empties)
+                // What is left above the first blocker is refilled, from the lowest cell up.
+                for (int i = free; i >= 0; i -= w)
                 {
-                    Kinds[cell] = CellKind.Empty;
-                    Colors[cell] = -1;
-                    Specials[cell] = SpecialKind.None;
+                    if (kinds[i] == CellKind.Void) continue;
+                    kinds[i] = CellKind.Tile;
+                    colors[i] = Rng.NextInt(NumColors);
+                    specials[i] = SpecialKind.None;
                 }
-                else
-                {
-                    Kinds[cell] = CellKind.Tile;
-                    Colors[cell] = tileColors[k - empties];
-                    Specials[cell] = tileSpecials[k - empties];
-                }
-            }
-            if (!refill) return;
-            for (int k = empties - 1; k >= 0; k--)
-            {
-                int cell = seg[k];
-                Kinds[cell] = CellKind.Tile;
-                Colors[cell] = Rng.NextInt(NumColors);
-                Specials[cell] = SpecialKind.None;
             }
         }
 
@@ -645,13 +585,13 @@ namespace Kahin.Core
         {
             if (HasValidMove()) return;
             Shuffles++;
+            var positions = new List<int>();
+            for (int i = 0; i < N; i++)
+            {
+                if (Kinds[i] == CellKind.Tile && Specials[i] == SpecialKind.None) positions.Add(i);
+            }
             for (int attempt = 0; attempt < MaxShuffleAttempts; attempt++)
             {
-                var positions = new List<int>();
-                for (int i = 0; i < N; i++)
-                {
-                    if (Kinds[i] == CellKind.Tile && Specials[i] == SpecialKind.None) positions.Add(i);
-                }
                 foreach (int p in positions) Colors[p] = -1;
                 FillNoMatch(positions);
                 if (!HasAnyMatch() && HasValidMove()) return;

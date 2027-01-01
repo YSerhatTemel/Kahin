@@ -32,7 +32,7 @@ namespace Kahin.Core
         public int NextInt(int n)
         {
             if (n <= 0) throw new ArgumentOutOfRangeException(nameof(n), "n must be positive");
-            return (int)((NextU64() >> 32) % (ulong)n);
+            return (int)((uint)(NextU64() >> 32) % (uint)n);
         }
 
         public Rng Clone()

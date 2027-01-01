@@ -13,9 +13,9 @@ This repository holds the engine-independent part: the rules, the agents, the ba
 runner and the analysis, plus a browser version of the human playtest for a pilot study.
 The Unity game comes next.
 
-![Kâhin Lab in a browser: playing level L05, then letting the random and greedy agents playtest it](docs/media/kahin-lab.gif)
+![Kâhin Lab in a browser: the greedy agent plays level L05, a copy of the level gets a row of crates, the agents playtest it, and a tighter move limit turns it from easy to hard](docs/media/kahin-lab.gif)
 
-## What works (v0.3, December 2026)
+## What works (v0.4, January 2027)
 
 - **Deterministic rules core** in C# (`csharp/Kahin.Core`): 8×8 / 9×9 boards, cascades,
   rockets, bombs, color bombs and all their combinations, boxes, two-hit stones, one- and
@@ -31,8 +31,12 @@ The Unity game comes next.
   to be the strongest single predictor of player completion rate.
 - **30 sample levels** ([docs/LEVELS.md](docs/LEVELS.md)) with move limits calibrated on
   greedy play so that the set spans easy to hard.
-- **Analysis** for the first research question: agent–agent agreement now, agent–player
-  correlation and leave-one-level-out prediction once playtest data exists.
+- **Kâhin Lab** (`web/dist/index.html`): a level-design tool in one HTML page. Play the
+  levels, paint your own, watch an agent play, and see how hard a level is next to the 30
+  samples.
+- **Analysis** for the first research question: agent–agent agreement now; agent–player
+  correlation (win rate, progress and best-5% moves of every agent, with 95% ranges) and
+  leave-one-level-out prediction once playtest data exists.
 - **Human playtest page** (`web/dist/playtest.html`): consent screen, an unrecorded practice
   level, random levels in random order, and one anonymous record per attempt
   ([docs/TELEMETRY.md](docs/TELEMETRY.md)) that players download and send in. Records
@@ -48,18 +52,24 @@ level 20 times (`results/py-mcts1000-summary.csv`).
 
 ![Win rate of each agent on the 30 sample levels](results/difficulty.png)
 
-| Agent | Mean win rate | Range over levels | Spearman ρ with MCTS-200 | Time per game (Python) |
+| Agent | Mean win rate | Range over levels | Spearman ρ with MCTS-200 (95% range) | Time per game (Python) |
 | --- | ---: | ---: | ---: | ---: |
-| random | 4% | 0–26% | 0.46 | 2 ms |
-| greedy | 61% | 21–98% | 0.92 | 22 ms |
-| MCTS-50 | 69% | 23–99% | 0.92 | 0.43 s |
-| MCTS-200 | 85% | 59–100% | 1 | 1.6 s |
-| MCTS-1000 (20 games per level) | 89% | 50–100% | 0.89 | 8.1 s |
+| random | 4% | 0–26% | 0.46 (0.10–0.71) | 0.6 ms |
+| greedy | 61% | 21–98% | 0.92 (0.81–0.97) | 7 ms |
+| MCTS-50 | 69% | 23–99% | 0.92 (0.82–0.97) | 0.10 s |
+| MCTS-200 | 85% | 59–100% | 1 | 0.41 s |
+| MCTS-1000 (20 games per level) | 89% | 50–100% | 0.89 (0.74–0.95) | 2.0 s |
+
+The ranges show how far 30 levels can pin ρ down (Bonett and Wright, 2000). Times are
+averages on one laptop core, measured in January 2027 after the cores were made faster; the
+`seconds` columns in `results/` are from the slower version that played these games. The
+games themselves are the same in both.
 
 - Greedy and MCTS-200 put the levels in almost the same order (ρ = 0.92 over 30 levels),
   although MCTS-200 wins far more often. Part of this agreement comes from the method: the
-  move limits were set on greedy play, and a tight limit makes a level hard for every agent. A cheap agent may be enough to rank levels; whether it is
-  enough to predict players is the first research question.
+  move limits were set on greedy play, and a tight limit makes a level hard for every
+  agent. A cheap agent may be enough to rank levels; whether it is enough to predict
+  players is the first research question.
 - The random agent wins less than 5% of its games on 24 of the 30 levels, so it hardly
   tells them apart: a lower bound, not a difficulty signal.
 - Move limits were calibrated on greedy play (`python/tools/calibrate.py`), so greedy's
@@ -69,10 +79,20 @@ level 20 times (`results/py-mcts1000-summary.csv`).
   which budget tracks players best is part of the first research question.
 - These are preliminary: no player data yet.
 
-**Try it in a browser.** `web/dist/index.html` (Kâhin Lab) is a single page where you can
-play the levels, paint your own, and run the random, greedy and MCTS-50 agents on it. It
-uses a JavaScript port of the same rules, checked against the same golden files
-(`node web/test-golden.js`).
+## Try it in a browser
+
+`web/dist/index.html` is Kâhin Lab, a single page:
+
+- **Play** the sample levels or your own, or watch an agent play. On a fresh board this is
+  the very game that the batch runner counts.
+- **Edit:** paint a level, start from a copy of a sample, undo and redo, open and save level
+  files. The level stays in your browser.
+- **Playtest:** random, greedy, MCTS-50 and MCTS-200 play the level up to 500 times each, on
+  several processor cores. The page shows win rates with their 95% ranges, where the level
+  stands among the 30 samples, and which move limit would give a target win rate.
+
+It uses a JavaScript port of the same rules, checked against the same golden files
+(`node web/test-golden.js`), so its games are those of the C# and Python runners.
 
 `web/dist/playtest.html` is the human playtest: a short study that a volunteer can play
 on a phone or a laptop. `node web/test-playtest.js` plays it through headlessly and
@@ -81,12 +101,12 @@ exports the records; `python tools/aggregate_telemetry.py` turns records into pa
 ## Repository layout
 
 ```
-docs/RULES.md            the rules, precisely (both implementations follow it)
+docs/RULES.md            the rules, precisely (all three implementations follow it)
 docs/TELEMETRY.md        what the playtest logs, and how records become pass rates
 docs/LEVELS.md           the 30 sample levels and every agent's win rate on them
 levels/                  sample levels (JSON, readable by Unity's JsonUtility)
-golden/                  golden files: Python output that the C# tests replay
-results/                 agent experiment output
+golden/                  golden files: Python output that the C# and JavaScript tests replay
+results/                 agent experiment output: py-* is published; your own runs (my-*, cs-*) are not tracked
 csharp/Kahin.sln         Core, Agents, Runner, Tests (xUnit)
 csharp/sync-to-unity.ps1 copies Core and Agents into a Unity project
 python/kahin/            reference rules, agents, runner
@@ -106,14 +126,36 @@ dotnet run -c Release --project csharp/Kahin.Runner -- --bench
 dotnet run -c Release --project csharp/Kahin.Runner -- --agents random,greedy,mcts200 --runs 100
 ```
 
-Python 3.10+ with numpy, scipy, matplotlib and pytest:
+Python 3.10+ (the runner needs nothing else; the tools and tests use the packages in
+`python/requirements.txt`):
 
 ```
 cd python
+pip install -r requirements.txt
 python -m pytest -q
-python -m kahin.runner --agents random,greedy,mcts50 --runs 100 --out ../results/py
-python tools/analyze.py --summary ../results/py-summary.csv --plot ../results/difficulty.png
+python -m kahin.runner --agents random,greedy,mcts50 --runs 100
+python tools/analyze.py --summary ../results/my-summary.csv --plot ../results/my-difficulty.png
 python tools/compare_runs.py ../results/py-runs.csv ../results/cs-runs.csv
+```
+
+The Python runner writes `results/my-runs.csv` and `results/my-summary.csv`, the C# runner
+`results/cs-*.csv`. The published `results/py-*.csv` stay as they are.
+
+The browser pages, in an installed Chrome driven by Playwright (`node web/test-golden.js`
+needs Node.js alone):
+
+```
+npm install --no-save playwright
+node web/test-ui.js
+node web/test-playtest.js
+```
+
+**Adding a level:** draw it in the Lab, give it an id of its own, save the file into
+`levels/`, then bring the files made from the levels up to date:
+
+```
+python python/tools/make_golden.py
+python web/build.py
 ```
 
 ## Design notes
@@ -132,10 +174,16 @@ so every agent plays the same starting boards. Differences between agents are th
 to the agents, not to luck.
 
 **Three implementations, one contract.** Python is quick for experiments and analysis; C#
-is what Unity runs; JavaScript runs the browser lab. `docs/RULES.md` is the contract, `python/tools/make_golden.py` turns
-the Python behaviour into test data, and the C# tests and the JavaScript port replay it. Random and greedy agents
-are deterministic in both languages, so the two runners must produce identical rows
-(`tools/compare_runs.py` checks it).
+is what Unity runs; JavaScript runs the browser pages. `docs/RULES.md` is the contract,
+`python/tools/make_golden.py` turns the Python behaviour into test data, and the C# and
+JavaScript tests replay it. Random and greedy agents are deterministic in all three, so the
+two runners must produce identical rows (`tools/compare_runs.py` checks it) and the Lab must
+play the same games (`web/test-ui.js` checks that).
+
+**Whole-row scans.** Agents spend most of their time looking for valid moves and matches, so
+all three cores pack the board into integers, one bit per color, and compare whole rows
+(in Python, the whole board) at once. The plain cell-by-cell rules are still in the code,
+and the tests check on 1,000 random boards that both agree.
 
 **Calibrating move limits.** An agent's choices do not depend on the move limit, so one
 long run per level gives the number of moves each run needed; the win rate at any limit
@@ -199,6 +247,13 @@ records are all open.
   [arXiv:2107.03305](https://arxiv.org/abs/2107.03305)
 - L. Mugrai, F. de Mesentier Silva, C. Holmgård, J. Togelius. *Automated Playtesting of
   Matching Tile Games.* 2019. [arXiv:1907.06570](https://arxiv.org/abs/1907.06570)
+- D. G. Bonett, T. A. Wright. *Sample Size Requirements for Estimating Pearson, Kendall and
+  Spearman Correlations.* Psychometrika 65(1), 2000, pp. 23–28.
+  [doi:10.1007/BF02294183](https://doi.org/10.1007/BF02294183)
 - C. Browne et al. *A Survey of Monte Carlo Tree Search Methods.* IEEE Transactions on
   Computational Intelligence and AI in Games 4(1), 2012, pp. 1–43.
   [IEEE Xplore](https://ieeexplore.ieee.org/document/6145622)
+
+## License
+
+Kâhin is released under the [MIT License](LICENSE).

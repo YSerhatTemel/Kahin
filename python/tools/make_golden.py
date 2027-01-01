@@ -190,7 +190,7 @@ def agent_games(levels, runs):
 
 def dump(name, data):
     path = os.path.join(OUT, name)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:  # the same file on every system
         json.dump(data, f, separators=(",", ":"))
         f.write("\n")
     print(f"{name}: {os.path.getsize(path) // 1024} KB")

@@ -11,6 +11,7 @@ golden files.
 """
 
 import math
+import re
 
 from .core import PLAYING, WON
 from .rng import Rng
@@ -142,11 +143,7 @@ def make_agent(spec, seed):
         return RandomAgent(seed)
     if spec == "greedy":
         return GreedyAgent(seed)
-    if spec.startswith("mcts"):
-        body = spec[4:]
-        depth = 3
-        if "d" in body:
-            body, d = body.split("d", 1)
-            depth = int(d)
-        return MctsAgent(seed, iterations=int(body), rollout_depth=depth)
+    mcts = re.fullmatch(r"mcts(\d+)(?:d(\d+))?", spec)
+    if mcts:
+        return MctsAgent(seed, iterations=int(mcts[1]), rollout_depth=int(mcts[2] or 3))
     raise ValueError(f"unknown agent {spec!r}")

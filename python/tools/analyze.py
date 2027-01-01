@@ -1,15 +1,18 @@
 """Level difficulty analysis (research question AS1).
 
-    python tools/analyze.py --summary ../results/py-summary.csv --plot ../results/difficulty.png
-    python tools/analyze.py --summary ../results/cs-summary.csv --human ../data/human.csv
+    python tools/analyze.py --summary ../results/py-summary-all.csv
+    python tools/analyze.py --summary ../results/my-summary.csv --plot ../results/my-difficulty.png
+    python tools/analyze.py --summary ../results/py-summary-all.csv --human ../data/human.csv
 
 Without --human: ranks levels by agent win rate and shows how well the agents
 agree with each other (Spearman correlation across levels).
 
 With --human (CSV with columns level, attempts, passes; see docs/TELEMETRY.md):
-correlates every agent metric with the human pass rate and predicts the pass rate
-with leave-one-level-out cross-validation, as planned in the proposal (target
-Spearman rho >= 0.6).
+correlates every agent metric (win rate, progress, moves of the best 5% of games)
+with the human pass rate and predicts the pass rate with leave-one-level-out
+cross-validation, as planned in the proposal (target Spearman rho >= 0.6).
+
+Every rho comes with its 95% range, because 30 levels are a small sample.
 """
 
 import argparse
@@ -25,6 +28,7 @@ from scipy.stats import spearmanr
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEVELS = os.path.join(HERE, "..", "..", "levels")
 EPS = 0.02  # keeps logit finite for 0% and 100% rates
+METRICS = {"win": "win rate", "progress": "progress", "best5": "best 5%"}  # of one agent on one level
 
 
 def logit(p):
@@ -34,6 +38,21 @@ def logit(p):
 
 def inv_logit(z):
     return 1 / (1 + math.exp(-z))
+
+
+def rho_range(rho, n):
+    """95% interval of Spearman's rho over n levels: Fisher z with the standard error of Bonett
+    and Wright (2000)."""
+    if n < 4 or math.isnan(rho):
+        return float("nan"), float("nan")
+    z = math.atanh(max(-1 + 1e-9, min(1 - 1e-9, rho)))
+    half = 1.96 * math.sqrt((1 + rho * rho / 2) / (n - 3))
+    return math.tanh(z - half), math.tanh(z + half)
+
+
+def spearman(x, y):
+    """Spearman's rho, or nan when one side is the same on every level."""
+    return float(spearmanr(x, y).statistic) if len(set(x)) > 1 and len(set(y)) > 1 else float("nan")
 
 
 def load_summary(path):
@@ -95,15 +114,22 @@ def features(level, agents, table, level_info):
 
 
 def loo_single(xs, ys):
-    """Leave-one-out linear fit of logit(human) on logit(agent win)."""
+    """Leave-one-out linear fit of logit(human pass rate) on one predictor."""
     preds = []
     n = len(xs)
     for i in range(n):
-        tx = [logit(xs[j]) for j in range(n) if j != i]
+        tx = [xs[j] for j in range(n) if j != i]
         ty = [logit(ys[j]) for j in range(n) if j != i]
-        slope, icept = np.polyfit(tx, ty, 1)
-        preds.append(inv_logit(slope * logit(xs[i]) + icept))
+        if len(set(tx)) < 2:  # nothing to learn from: predict the average level
+            slope, icept = 0.0, float(np.mean(ty))
+        else:
+            slope, icept = np.polyfit(tx, ty, 1)
+        preds.append(inv_logit(slope * xs[i] + icept))
     return preds
+
+
+def mean_error(preds, ys):
+    return float(np.mean(np.abs(np.array(preds) - np.array(ys))))
 
 
 def loo_ridge(X, y, alpha=1.0):
@@ -136,14 +162,17 @@ def report_agents(levels, agents, table):
     print()
     print("Agreement between agents (Spearman rho of win rates across levels):")
     print(" " * 10 + "".join(f"{a:>10}" for a in agents))
+    last = {}
     for a in agents:
         row = []
         for b in agents:
-            xa = [float(table[(lv, a)]["win_rate"]) for lv in levels]
-            xb = [float(table[(lv, b)]["win_rate"]) for lv in levels]
-            rho = spearmanr(xa, xb).statistic if len(set(xa)) > 1 and len(set(xb)) > 1 else float("nan")
-            row.append(rho)
+            row.append(spearman([float(table[(lv, a)]["win_rate"]) for lv in levels],
+                                [float(table[(lv, b)]["win_rate"]) for lv in levels]))
         print(f"{a:10}" + "".join(f"{r:10.2f}" for r in row))
+        last[a] = row[-1]
+    if len(agents) > 1:
+        print(f"95% range of rho with {strongest} ({len(levels)} levels): "
+              + ", ".join("{} {:.2f} to {:.2f}".format(a, *rho_range(last[a], len(levels))) for a in agents[:-1]))
     return order
 
 
@@ -154,22 +183,27 @@ def report_human(levels, agents, table, level_info, human):
         return None
     y = [human[lv][0] for lv in common]
     print(f"\nHuman data: {len(common)} levels, {sum(human[lv][1] for lv in common)} attempts")
-    print("Spearman rho between each agent metric and the human pass rate:")
+    print("Spearman rho between each agent metric and the human pass rate, and the prediction of")
+    print("each level from all the others (leave-one-out):")
+    print(f"  {'agent':10} {'metric':9} {'rho':>6}  {'95% range':>14}   {'predicted: rho':>14} {'MAE':>6}")
+    feats = [features(lv, agents, table, level_info) for lv in common]
     results = {}
     for a in agents:
-        x = [float(table[(lv, a)]["win_rate"]) for lv in common]
-        rho = spearmanr(x, y).statistic
-        preds = loo_single(x, y)
-        loo_rho = spearmanr(preds, y).statistic
-        mae = float(np.mean(np.abs(np.array(preds) - np.array(y))))
-        results[a] = (rho, loo_rho, mae)
-        print(f"  {a:10} win rate: rho={rho:5.2f}   leave-one-out prediction: rho={loo_rho:5.2f}  MAE={mae:5.3f}")
-    names = sorted(features(common[0], agents, table, level_info))
-    X = [[features(lv, agents, table, level_info).get(k, 0.0) for k in names] for lv in common]
-    preds = loo_ridge(X, y)
-    rho = spearmanr(preds, y).statistic
-    mae = float(np.mean(np.abs(np.array(preds) - np.array(y))))
-    print(f"  all features (ridge, {len(names)} features): leave-one-out rho={rho:5.2f}  MAE={mae:5.3f}")
+        for key, label in METRICS.items():
+            if any(f"{a}:{key}" not in f for f in feats):
+                continue  # best 5% needs the move limit from the level file
+            x = [f[f"{a}:{key}"] for f in feats]
+            preds = loo_single(x if key == "best5" else [logit(v) for v in x], y)
+            rho, loo_rho, mae = spearman(x, y), spearman(preds, y), mean_error(preds, y)
+            results[a if key == "win" else f"{a}:{key}"] = (rho, loo_rho, mae)
+            low, high = rho_range(rho, len(common))
+            print(f"  {a:10} {label:9} {rho:6.2f}  {low:5.2f} to {high:5.2f}   {loo_rho:14.2f} {mae:6.3f}")
+    names = sorted(feats[0])
+    preds = loo_ridge([[f.get(k, 0.0) for k in names] for f in feats], y)
+    rho, mae = spearman(preds, y), mean_error(preds, y)
+    low, high = rho_range(rho, len(common))
+    print(f"  all {len(names)} features together (ridge): predicted rho={rho:.2f} ({low:.2f} to {high:.2f})"
+          f"  MAE={mae:.3f}")
     target = "met" if rho >= 0.6 else "not met"
     print(f"Proposal target (rho >= 0.6): {target}")
     results["ridge"] = (None, rho, mae)
@@ -200,7 +234,7 @@ def plot(levels, agents, table, order, human, path, level_info):
     if len(order) <= 14:
         labels = [f"{lv}\n{level_info[lv]['name']}" if lv in level_info else lv for lv in order]
         ax.set_xticks(xs, labels, fontsize=7)
-    else:  # names no longer fit: ids only, turned (levels/README.md has the names)
+    else:  # names no longer fit: ids only, turned (docs/LEVELS.md has the names)
         ax.set_xticks(xs, list(order), fontsize=7, rotation=90)
     ax.set_ylim(-0.03, 1.03)
     ax.set_ylabel("win rate")

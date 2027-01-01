@@ -1,4 +1,5 @@
-// Replays the golden files through the JavaScript port: node web/test-golden.js
+// Replays the golden files through the JavaScript port, then checks its shortcuts (random numbers
+// in 32-bit halves, packed rows, reused boards) against the plain rules: node web/test-golden.js
 const fs = require('fs');
 const path = require('path');
 const K = require('./kahin-core.js');
@@ -56,6 +57,55 @@ for (const g of load('agents.json').games) {
   });
   same(label + ' final', g.final, st.snapshot());
   same(label + ' counters', g.counters.join(','), st.counters().join(','));
+}
+
+// the generator against RULES.md §2 written with BigInt
+const M64 = (1n << 64n) - 1n;
+for (const seed of [0n, 1n, 0xFFFFFFFFn, 1n << 32n, 1n << 63n, M64, M64 - 0x9E3779B97F4A7C14n]) {
+  const r = new K.Rng(seed);
+  let s = seed;
+  for (let k = 0; k < 100; k++) {
+    s = (s + 0x9E3779B97F4A7C15n) & M64;
+    let z = ((s ^ (s >> 30n)) * 0xBF58476D1CE4E5B9n) & M64;
+    z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & M64;
+    same('rng ' + seed + ' draw ' + k, z ^ (z >> 31n), r.nextU64());
+  }
+  same('rng ' + seed + ' state', s, r.state);
+}
+
+// the scans against isValidMove and hasAnyMatch, on any mix of cells, also ones that normal play
+// never reaches; boards wider or higher than 10 are not packed
+const rng = new K.Rng(5), odd = ['##0', '..0', 'B10', 'S20', '**0'];
+for (let n = 0; n < 1000; n++) {
+  const w = 1 + rng.nextInt(12), h = 1 + rng.nextInt(12), colors = 4 + rng.nextInt(3), rows = [];
+  for (let y = 0; y < h; y++) {
+    const cells = [];
+    for (let x = 0; x < w; x++) {
+      const k = rng.nextInt(24);
+      cells.push(k < 5 ? odd[k] : rng.nextInt(colors) + (k < 8 ? 'hvb'[k - 5] : '-') + '0');
+    }
+    rows.push(cells.join(','));
+  }
+  const board = rows.join('/'), moves = [];
+  const st = K.GameState.fromSnapshot(board, colors, rng.nextU64(), 10, [{ type: 'color', color: 0, count: 9999 }]);
+  for (let i = 0; i < st.n; i++) {
+    if (i % w < w - 1 && st.isValidMove(i, i + 1)) moves.push([i, i + 1]);
+    if (st.isValidMove(i, i + w)) moves.push([i, i + w]);
+  }
+  same('valid moves of ' + board, moves.join(' '), st.validMoves().join(' '));
+  same('has a valid move: ' + board, moves.length > 0, st.hasValidMove());
+  if (!moves.length) continue;
+  const m = moves[rng.nextInt(moves.length)];
+  st.applyMove(m[0], m[1]);
+  same('a match is left after ' + m + ' on ' + board, false, st.status !== K.STUCK && st.hasAnyMatch());
+}
+
+// agents simulate on a copy and leave the state they are given alone
+for (const spec of ['random', 'greedy', 'mcts20']) {
+  const st = K.GameState.fromLevel(levels.L21, 9), all = () => [st.snapshot(), st.counters(), st.rng.state].join(' ');
+  const before = all();
+  K.makeAgent(spec, 1).choose(st);
+  same(spec + ' changed its state', before, all());
 }
 console.log(checks + ' checks, ' + fails + ' mismatches');
 process.exit(fails ? 1 : 0);

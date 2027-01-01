@@ -124,6 +124,15 @@ namespace Kahin.Core
         public int SpecialsCreated;
         public int SpecialsTriggered;
 
+        public void Clear()
+        {
+            Waves = 0;
+            TilesCleared = 0;
+            ObstacleHits = 0;
+            SpecialsCreated = 0;
+            SpecialsTriggered = 0;
+        }
+
         /// <summary>Same order as MoveResult.to_list() in Python.</summary>
         public int[] ToArray()
         {

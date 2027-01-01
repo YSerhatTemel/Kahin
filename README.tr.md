@@ -18,19 +18,23 @@ yüzlerce kez oynuyor, sonuçlar da insan oyuncular için tahmini bir geçme ora
 - **Toplu koşucu ve analiz araçları:** Kristensen ve arkadaşlarının "en iyi %5 denemede
   kullanılan hamle" ölçütü dahil.
 - **30 örnek bölüm:** [docs/LEVELS.md](docs/LEVELS.md).
-- **Tarayıcıda iki sayfa:** Kâhin Lab (oyna, bölüm çiz, bölümü yapay oyunculara oynat) ve
-  onay ekranlı insan oyun testi ([docs/TELEMETRY.md](docs/TELEMETRY.md)). Oyun testinin
-  kayıtları Python'da birebir yeniden oynanıyor.
+- **Kâhin Lab:** tarayıcıda açılan tek sayfalık bölüm tasarım aracı. Bölümleri oyna ya da bir
+  yapay oyuncuyu izle; kendi bölümünü çiz, örnek bir bölümün kopyasından başla, geri al,
+  dosyaya kaydet; sonra yapay oyunculara oynatıp 30 örnek bölümün yanında nerede durduğunu ve
+  hedeflediğin kazanma oranı için kaç hamle gerektiğini gör.
+- **İnsan oyun testi sayfası:** onay ekranlı, telefonda da çalışıyor; hiçbir yere veri
+  göndermiyor ([docs/TELEMETRY.md](docs/TELEMETRY.md)). Kayıtları Python'da birebir yeniden
+  oynanıyor.
 
 ## İlk sonuçlar (yalnızca yapay oyuncular)
 
-| Yapay oyuncu | Ortalama kazanma | Bölümler arası aralık | MCTS-200 ile Spearman ρ |
+| Yapay oyuncu | Ortalama kazanma | Bölümler arası aralık | MCTS-200 ile Spearman ρ (%95 aralık) |
 | --- | ---: | ---: | ---: |
-| rastgele | %4 | %0–26 | 0,46 |
-| greedy | %61 | %21–98 | 0,92 |
-| MCTS-50 | %69 | %23–99 | 0,92 |
+| rastgele | %4 | %0–26 | 0,46 (0,10–0,71) |
+| greedy | %61 | %21–98 | 0,92 (0,81–0,97) |
+| MCTS-50 | %69 | %23–99 | 0,92 (0,82–0,97) |
 | MCTS-200 | %85 | %59–100 | 1 |
-| MCTS-1000 (bölüm başına 20 oyun) | %89 | %50–100 | 0,89 |
+| MCTS-1000 (bölüm başına 20 oyun) | %89 | %50–100 | 0,89 (0,74–0,95) |
 
 Greedy ile MCTS-200 bölümleri neredeyse aynı sırayla diziyor. Bu uyumun bir kısmı yöntemden
 geliyor, çünkü hamle limitleri greedy oyunla ayarlandı. Henüz oyuncu verisi yok.
@@ -44,16 +48,36 @@ dotnet test csharp/Kahin.sln
 dotnet run -c Release --project csharp/Kahin.Runner -- --agents random,greedy,mcts200 --runs 100
 ```
 
-Python 3.10+ (numpy, scipy, matplotlib, pytest):
+Python 3.10+ (koşucunun başka bir şeye ihtiyacı yok; araçların ve testlerin paketleri
+`python/requirements.txt` dosyasında):
 
 ```
 cd python
+pip install -r requirements.txt
 python -m pytest -q
-python -m kahin.runner --agents random,greedy,mcts50 --runs 100 --out ../results/py
+python -m kahin.runner --agents random,greedy,mcts50 --runs 100
 ```
 
+Sonuçlar `results/my-runs.csv` ve `results/my-summary.csv` dosyalarına yazılır;
+yayımlanmış `results/py-*.csv` dosyaları değişmez.
+
 Tarayıcı sayfaları `web/dist/index.html` (Kâhin Lab) ve `web/dist/playtest.html` (oyun
-testi). Kaynakları değiştirdikten sonra `python web/build.py` ile yeniden oluştur.
+testi). Kaynakları değiştirdikten sonra `python web/build.py` ile yeniden oluştur. Sayfa
+testleri bilgisayardaki Chrome'u Playwright ile kullanır:
+
+```
+npm install --no-save playwright
+node web/test-ui.js
+node web/test-playtest.js
+```
+
+**Bölüm eklemek:** bölümü Lab'de çiz, kendine ait bir kimlik ver, dosyayı `levels/`
+klasörüne kaydet, sonra bölümlerden üretilen dosyaları yenile:
+
+```
+python python/tools/make_golden.py
+python web/build.py
+```
 
 ## Yol haritası
 
@@ -68,3 +92,7 @@ testi). Kaynakları değiştirdikten sonra `python web/build.py` ile yeniden olu
 
 Bu depodaki kodun çoğu (üç dildeki kural çekirdeği, yapay oyuncular, araçlar ve L13–L30
 bölümleri) Claude (Anthropic'in yapay zekâ modeli) ile birlikte yazıldı.
+
+## Lisans
+
+Kâhin, [MIT lisansı](LICENSE) ile yayımlanıyor.

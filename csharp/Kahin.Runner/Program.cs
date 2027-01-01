@@ -93,6 +93,11 @@ namespace Kahin.Runner
             outPrefix = outPrefix ?? Path.Combine(repoRoot, "results", "cs");
 
             List<LevelData> levels = LoadLevels(levelsDir, only);
+            if (levels.Count == 0)
+            {
+                Console.Error.WriteLine("no levels" + (only.Length > 0 ? " " + only : "") + " in " + levelsDir);
+                return 2;
+            }
             Console.WriteLine("levels: " + string.Join(", ", levels.Select(l => l.id)));
 
             if (bench)
@@ -209,7 +214,7 @@ namespace Kahin.Runner
         static void WriteRuns(string path, RunRecord[] rows)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("level,agent,run,game_seed,won,status,moves_total,moves_used,moves_left,progress,waves,tiles_cleared,specials_created,specials_triggered,shuffles,seconds");
+            sb.Append("level,agent,run,game_seed,won,status,moves_total,moves_used,moves_left,progress,waves,tiles_cleared,specials_created,specials_triggered,shuffles,seconds\n");
             foreach (RunRecord r in rows)
             {
                 sb.Append(r.Level).Append(',').Append(r.Agent).Append(',').Append(r.Run).Append(',')
@@ -257,7 +262,7 @@ namespace Kahin.Runner
         static void WriteSummary(string path, List<string[]> summary)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("level,agent,runs,win_rate,mean_moves_used,mean_moves_left_on_win,mean_progress,best5_moves_used,best5_progress");
+            sb.Append("level,agent,runs,win_rate,mean_moves_used,mean_moves_left_on_win,mean_progress,best5_moves_used,best5_progress\n");
             foreach (string[] s in summary) sb.Append(string.Join(",", s)).Append('\n');
             File.WriteAllText(path, sb.ToString());
         }

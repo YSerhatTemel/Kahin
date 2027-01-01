@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r python/requirements.txt
+      - run: python -m pytest -q
+        working-directory: python
+      # golden/ and web/dist/ are made from the code and the levels; they have to be up to date
+      - run: python python/tools/make_golden.py
+      - run: python web/build.py
+      - run: git diff --exit-code --stat --ignore-cr-at-eol
+
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node web/test-golden.js
+      # the two pages, in the Chrome that the runner already has
+      - run: npm install --no-save playwright
+      - run: node web/test-ui.js
+      - run: node web/test-playtest.js playtest.jsonl
+      # the records of that playtest replay in Python
+      - run: python3 python/tools/aggregate_telemetry.py playtest.jsonl --out human.csv
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: page-screenshots
+          path: web/shots
+
+  csharp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test csharp/Kahin.sln -c Release
+      # C# plays the published random and greedy games again, and every one must come out the same
+      - run: dotnet run -c Release --project csharp/Kahin.Runner -- --agents random,greedy --runs 100 --out results/ci
+      - run: python3 python/tools/compare_runs.py results/py-runs.csv results/ci-runs.csv

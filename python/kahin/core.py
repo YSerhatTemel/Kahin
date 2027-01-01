@@ -1,13 +1,15 @@
 """Kâhin match-3 rules: Python reference implementation of docs/RULES.md.
 
-Mirrors csharp/Kahin.Core/GameState.cs method by method, so the two can be
-compared side by side. Invariant kept everywhere: color[i] >= 0 exactly when
-cell i holds a tile that is not a color bomb, so color[i] is also the cell's
-match color.
+Mirrors csharp/Kahin.Core/GameState*.cs: the same steps under the same names, so
+the two can be compared side by side. Invariant kept everywhere: color[i] >= 0
+exactly when cell i holds a tile that is not a color bomb, so color[i] is also
+the cell's match color.
 """
 
+import functools
 import json
-from collections import deque
+import struct
+from itertools import compress
 
 from .rng import Rng
 
@@ -124,7 +126,57 @@ class MoveResult:
 
 
 class _Group:
-    __slots__ = ("cells", "cell_set", "color", "has_h", "has_v", "max_len", "four_horizontal", "inter")
+    """Runs of three or more that share cells; starts as one run."""
+
+    __slots__ = ("cells", "has_h", "has_v", "max_len", "inter")
+
+    def __init__(self, run, horizontal):
+        self.cells = set(run)
+        self.has_h = horizontal
+        self.has_v = not horizontal
+        self.max_len = len(run)
+        self.inter = set()  # the cells where a horizontal and a vertical run cross
+
+    def join(self, other):
+        self.inter |= other.inter | (self.cells & other.cells)
+        self.cells |= other.cells
+        self.has_h |= other.has_h
+        self.has_v |= other.has_v
+        self.max_len = max(self.max_len, other.max_len)
+
+
+# Agents spend most of their time looking for valid moves and matches, so those scans compare the
+# whole board at once. The board becomes one big integer with a byte ("lane") per cell, cell 0 in
+# the lowest byte; bit c of a lane is set when the cell's match color is c. Shifting by one lane
+# moves the board by one column, shifting by w lanes moves it by one row, and "&" keeps the cells
+# where two boards have the same color. _valid_pair and _line_at are the plain form of the same
+# rules (docs/RULES.md §5); tests/test_core.py checks that both agree.
+#
+# These tables turn a byte per cell into lanes. -1 (no color) is 255 as a byte.
+_COLOR_BIT = bytes(1 << c if c < 8 else 0 for c in range(256))
+_HAS_COLOR = bytes(255 if c < 8 else 0 for c in range(256))
+_HAS_SPECIAL = bytes(0 if s == NONE else 255 for s in range(256))
+
+
+def _lanes(cells):
+    return int.from_bytes(cells, "little")
+
+
+class _Shape:
+    """Lookup tables for one board size; get them from _shape(w, h), which makes them only once."""
+
+    def __init__(self, w, h):
+        n = w * h
+        self.signed_bytes = struct.Struct(f"{n}b").pack
+        self.has_left = _lanes(bytes(255 if i % w > 0 else 0 for i in range(n)))
+        self.has_right = _lanes(bytes(255 if i % w < w - 1 else 0 for i in range(n)))
+        self.swaps = [(i, j) for i in range(n) for j in (i + 1, i + w)]
+        self.neighbours = [[j for j, ok in ((i - w, i >= w), (i - 1, i % w > 0),
+                                            (i + 1, i % w < w - 1), (i + w, i + w < n)) if ok]
+                           for i in range(n)]
+
+
+_shape = functools.lru_cache(maxsize=None)(_Shape)
 
 
 class GameState:
@@ -277,7 +329,10 @@ class GameState:
         return out
 
     def goals_done(self):
-        return all(p >= g.target for p, g in zip(self.goal_progress(), self.goals))
+        for p, g in zip(self.goal_progress(), self.goals):
+            if p < g.target:
+                return False
+        return True
 
     def progress_fraction(self):
         prog = self.goal_progress()
@@ -289,27 +344,39 @@ class GameState:
     # ------------------------------------------------------------------ moves
 
     def valid_moves(self):
-        out = []
-        w, n, kind = self.w, self.n, self.kind
-        for i in range(n):
-            if kind[i] != TILE:
-                continue
-            if i % w != w - 1 and self._valid_pair(i, i + 1):
-                out.append((i, i + 1))
-            if i + w < n and self._valid_pair(i, i + w):
-                out.append((i, i + w))
-        return out
+        across, down = self._scan_swaps()
+        chosen = bytearray(2 * self.n)  # for every cell: the swap to the right, then the swap down
+        chosen[::2] = across.to_bytes(self.n, "little")
+        chosen[1::2] = down.to_bytes(self.n, "little")
+        return list(compress(_shape(self.w, self.h).swaps, chosen))
 
     def has_valid_move(self):
-        w, n, kind = self.w, self.n, self.kind
-        for i in range(n):
-            if kind[i] != TILE:
-                continue
-            if i % w != w - 1 and self._valid_pair(i, i + 1):
-                return True
-            if i + w < n and self._valid_pair(i, i + w):
-                return True
-        return False
+        return any(self._scan_swaps())
+
+    def _scan_swaps(self):
+        """Yields the cells that can swap with their right neighbour, then those that can swap
+        with the cell below, as lanes (not 0 = valid)."""
+        shape, row = _shape(self.w, self.h), 8 * self.w
+        colors = shape.signed_bytes(*self.color)
+        here = _lanes(colors.translate(_COLOR_BIT))
+        tiles = _lanes(colors.translate(_HAS_COLOR))
+        special = 0
+        if any(self.special):
+            special = _lanes(bytes(self.special).translate(_HAS_SPECIAL))
+            tiles |= special  # color bombs have no color
+        left, right = (here << 8) & shape.has_left, (here >> 8) & shape.has_right
+        up, below = here << row, here >> row
+        # for every cell, the colors that two of its neighbours already line up
+        left2, right2 = left & left << 8, right & right >> 8
+        up2, below2 = up & up << row, below & below >> row
+        in_row = left2 | right2 | left & right
+        in_column = up2 | below2 | up & below
+        # Two tiles of different colors: one of them needs a line in its new cell, without the
+        # cell it came from. A special tile can be swapped with any tile.
+        lines = (here ^ right) & (right & (left2 | in_column) | here & (right2 | in_column) >> 8)
+        yield (lines | special | special >> 8) & tiles & tiles >> 8 & shape.has_right
+        lines = (here ^ below) & (below & (in_row | up2) | here & (in_row | below2) >> row)
+        yield (lines | special | special >> row) & tiles & tiles >> row
 
     def is_valid_move(self, a, b):
         if a > b:
@@ -417,84 +484,29 @@ class GameState:
                 raise RuntimeError("cascade did not settle")
 
     def _find_groups(self):
-        w, h, color = self.w, self.h, self.color
-        runs = []  # (cells, horizontal)
-        for y in range(h):
-            base = y * w
-            x = 0
-            while x < w:
-                c = color[base + x]
-                if c < 0:
-                    x += 1
-                    continue
-                x2 = x + 1
-                while x2 < w and color[base + x2] == c:
-                    x2 += 1
-                if x2 - x >= 3:
-                    runs.append(([base + k for k in range(x, x2)], True))
-                x = x2
-        for x in range(w):
-            y = 0
-            while y < h:
-                c = color[y * w + x]
-                if c < 0:
-                    y += 1
-                    continue
-                y2 = y + 1
-                while y2 < h and color[y2 * w + x] == c:
-                    y2 += 1
-                if y2 - y >= 3:
-                    runs.append(([k * w + x for k in range(y, y2)], False))
-                y = y2
-        if not runs:
-            return []
-        parent = list(range(len(runs)))
-
-        def find(r):
-            while parent[r] != r:
-                parent[r] = parent[parent[r]]
-                r = parent[r]
-            return r
-
-        owner = {}
-        for r_idx, (cells, _) in enumerate(runs):
-            for c in cells:
-                o = owner.get(c)
-                if o is None:
-                    owner[c] = r_idx
-                else:
-                    ra, rb = find(o), find(r_idx)
-                    if ra != rb:
-                        parent[max(ra, rb)] = min(ra, rb)
-        by_root = {}
-        for r_idx in range(len(runs)):
-            by_root.setdefault(find(r_idx), []).append(r_idx)
+        """The groups of matching cells, ordered by their smallest cell."""
+        w, n = self.w, self.n
+        shape = _shape(w, self.h)
+        here = _lanes(shape.signed_bytes(*self.color).translate(_COLOR_BIT))
+        right, below = (here >> 8) & shape.has_right, here >> 8 * w
         groups = []
-        for run_ids in by_root.values():
-            g = _Group()
-            cell_set, hcells, vcells = set(), set(), set()
-            g.has_h = g.has_v = False
-            g.max_len = 0
-            g.four_horizontal = False
-            for r_idx in run_ids:
-                cells, horizontal = runs[r_idx]
-                cell_set.update(cells)
-                if horizontal:
-                    g.has_h = True
-                    hcells.update(cells)
-                else:
-                    g.has_v = True
-                    vcells.update(cells)
-                if len(cells) > g.max_len:
-                    g.max_len = len(cells)
-                if len(cells) == 4:
-                    g.four_horizontal = horizontal
-            g.cells = sorted(cell_set)
-            g.cell_set = cell_set
-            g.inter = sorted(hcells & vcells)
-            g.color = color[g.cells[0]]
-            groups.append(g)
-        groups.sort(key=lambda gr: gr.cells[0])
+        # lanes that are not 0 where a cell and the next two in the row (the column) match
+        for lanes, step in ((here & right & right >> 8, 1), (here & below & below >> 8 * w, w)):
+            if not lanes:
+                continue
+            starts = list(compress(range(n), lanes.to_bytes(n, "little")))
+            for first in starts:
+                if first - step in starts:
+                    continue  # inside a longer run
+                last = first
+                while last + step in starts:
+                    last += step
+                group = _Group(range(first, last + 3 * step, step), step == 1)
+                for other in [g for g in groups if not g.cells.isdisjoint(group.cells)]:
+                    groups.remove(other)
+                    group.join(other)
+                groups.append(group)
+        groups.sort(key=lambda g: min(g.cells))
         return groups
 
     @staticmethod
@@ -504,50 +516,40 @@ class GameState:
         if g.has_h and g.has_v:
             return BOMB
         if g.max_len == 4:
-            return ROCKET_V if g.four_horizontal else ROCKET_H
+            return ROCKET_V if g.has_h else ROCKET_H
         return NONE
 
     def _anchor(self, g, special, swap_cells):
         if swap_cells is not None:
             for s in swap_cells:
-                if s in g.cell_set:
+                if s in g.cells:
                     return s
         if special == BOMB:
-            return g.inter[0]
-        w = self.w
-        best = g.cells[0]
-        by, bx = divmod(best, w)
-        for c in g.cells:
-            y, x = divmod(c, w)
-            if y > by or (y == by and x < bx):
-                best, by, bx = c, y, x
-        return best
+            return min(g.inter)
+        lowest_row = max(g.cells) // self.w
+        return min(c for c in g.cells if c // self.w == lowest_row)
 
-    def _hit(self, i, hitmark, hitlist):
-        if self.kind[i] == VOID or hitmark[i]:
-            return
-        hitmark[i] = 1
-        hitlist.append(i)
+    def _hit(self, cells, hits, triggered, queue):
+        """Hits the cells and sets off the specials among them."""
+        special = self.special
+        hits.update(cells)
+        for i in cells:
+            if special[i] != NONE and i not in triggered:
+                triggered.add(i)
+                queue.append(i)
 
     def _most_common_color(self):
-        counts = [0] * self.num_colors
-        for c in self.color:
-            if c >= 0:
-                counts[c] += 1
-        best, best_n = -1, 0
-        for c in range(self.num_colors):
-            if counts[c] > best_n:
-                best, best_n = c, counts[c]
-        return best
+        best = max(range(self.num_colors), key=self.color.count)
+        return best if best in self.color else -1
 
     def _area(self, c):
         s = self.special[c]
         w, h, n = self.w, self.h, self.n
         y, x = divmod(c, w)
         if s == ROCKET_H:
-            return list(range(y * w, y * w + w))
+            return range(y * w, y * w + w)
         if s == ROCKET_V:
-            return list(range(x, n, w))
+            return range(x, n, w)
         if s == BOMB:
             return [yy * w + xx
                     for yy in range(max(0, y - 1), min(h, y + 2))
@@ -579,21 +581,14 @@ class GameState:
             cells.extend(range(c, n, w))
         return cells
 
-    def _run_triggers(self, queue, triggered, hitmark, hitlist, res):
-        kind, special = self.kind, self.special
-        while queue:
-            c = queue.popleft()
+    def _run_triggers(self, hits, triggered, queue, res):
+        for c in queue:  # first in, first out; the queue grows while specials set off others
             res.specials_triggered += 1
-            for e in self._area(c):
-                self._hit(e, hitmark, hitlist)
-                if kind[e] == TILE and special[e] != NONE and not triggered[e]:
-                    triggered[e] = 1
-                    queue.append(e)
+            self._hit(self._area(c), hits, triggered, queue)
 
-    def _apply_hits(self, hitlist, adjlist, res):
-        cells = sorted(hitlist + adjlist)
-        kind = self.kind
-        for i in cells:
+    def _apply_hits(self, hits, res):
+        kind, ice = self.kind, self.ice
+        for i in sorted(hits):
             k = kind[i]
             if k == BOX or k == STONE:
                 res.obstacle_hits += 1
@@ -605,7 +600,7 @@ class GameState:
                         self.stones_destroyed += 1
                     kind[i] = EMPTY
                     self.hp[i] = 0
-            else:
+            elif k != VOID:
                 if k == TILE:
                     col = self.color[i]
                     if col >= 0:
@@ -614,73 +609,53 @@ class GameState:
                     self.color[i] = -1
                     self.special[i] = NONE
                     res.tiles_cleared += 1
-                if self.ice[i] > 0:
-                    self.ice[i] -= 1
-                    if self.ice[i] == 0:
+                if ice[i] > 0:
+                    ice[i] -= 1
+                    if ice[i] == 0:
                         self.ice_cleared += 1
 
     def _wave(self, groups, swap_cells, res):
-        n, w, h = self.n, self.w, self.h
-        kind, special = self.kind, self.special
-        plans = []
+        kind, neighbours = self.kind, _shape(self.w, self.h).neighbours
+        hits, triggered, queue = set(), set(), []
+        created = []
         for g in groups:
             sp = self._special_for(g)
-            plans.append((g, sp, self._anchor(g, sp, swap_cells) if sp != NONE else -1))
-        hitmark = bytearray(n)
-        hitlist = []
-        triggered = bytearray(n)
-        queue = deque()
-        for g in groups:
-            for c in g.cells:
-                self._hit(c, hitmark, hitlist)
-                if special[c] != NONE and not triggered[c]:
-                    triggered[c] = 1
-                    queue.append(c)
-        self._run_triggers(queue, triggered, hitmark, hitlist, res)
-        adjmark = bytearray(n)
-        adjlist = []
-        for g in groups:
-            for c in g.cells:
-                y, x = divmod(c, w)
-                for nb, ok in ((c - w, y > 0), (c - 1, x > 0), (c + 1, x < w - 1), (c + w, y < h - 1)):
-                    if ok and (kind[nb] == BOX or kind[nb] == STONE) and not hitmark[nb] and not adjmark[nb]:
-                        adjmark[nb] = 1
-                        adjlist.append(nb)
-        self._apply_hits(hitlist, adjlist, res)
-        for g, sp, anchor in plans:
             if sp != NONE:
-                kind[anchor] = TILE
-                self.color[anchor] = -1 if sp == COLOR_BOMB else g.color
-                special[anchor] = sp
-                res.specials_created += 1
+                color = -1 if sp == COLOR_BOMB else self.color[min(g.cells)]
+                created.append((self._anchor(g, sp, swap_cells), sp, color))
+            self._hit(sorted(g.cells), hits, triggered, queue)
+        self._run_triggers(hits, triggered, queue, res)
+        for g in groups:
+            for c in g.cells:
+                for nb in neighbours[c]:
+                    if kind[nb] == BOX or kind[nb] == STONE:
+                        hits.add(nb)
+        self._apply_hits(hits, res)
+        for anchor, sp, color in created:
+            kind[anchor] = TILE
+            self.color[anchor] = color
+            self.special[anchor] = sp
+            res.specials_created += 1
         self._gravity_refill()
         res.waves += 1
 
     def _activation(self, a, b, res):
         n = self.n
         kind, color, special = self.kind, self.color, self.special
-        hitmark = bytearray(n)
-        hitlist = []
-        triggered = bytearray(n)
-        queue = deque()
+        hits, triggered, queue = set(), set(), []
         sa, sb = special[a], special[b]
         if sa != NONE and sb != NONE:
             if sa == COLOR_BOMB and sb == COLOR_BOMB:
-                triggered[a] = triggered[b] = 1
+                triggered.update((a, b))
                 res.specials_triggered += 2
-                for i in range(n):
-                    self._hit(i, hitmark, hitlist)
-                    if kind[i] == TILE and special[i] != NONE and not triggered[i]:
-                        triggered[i] = 1
-                        queue.append(i)
+                self._hit(range(n), hits, triggered, queue)
             elif sa == COLOR_BOMB or sb == COLOR_BOMB:
                 cb = a if sa == COLOR_BOMB else b
                 other = b if cb == a else a
                 c, t = color[other], special[other]
-                triggered[cb] = 1
+                triggered.update((cb, other))
                 res.specials_triggered += 1
-                self._hit(cb, hitmark, hitlist)
-                triggered[other] = 1
+                hits.add(cb)
                 queue.append(other)
                 for i in range(n):
                     if i == a or i == b:
@@ -688,85 +663,58 @@ class GameState:
                     if kind[i] == TILE and color[i] == c:
                         if special[i] == NONE:
                             special[i] = t
-                        if not triggered[i]:
-                            triggered[i] = 1
-                            queue.append(i)
+                        triggered.add(i)
+                        queue.append(i)
             else:
-                triggered[a] = triggered[b] = 1
+                triggered.update((a, b))
                 res.specials_triggered += 2
-                self._hit(a, hitmark, hitlist)
-                self._hit(b, hitmark, hitlist)
-                for e in self._combo_area(sa, sb, b):
-                    self._hit(e, hitmark, hitlist)
-                    if kind[e] == TILE and special[e] != NONE and not triggered[e]:
-                        triggered[e] = 1
-                        queue.append(e)
+                hits.update((a, b))
+                self._hit(self._combo_area(sa, sb, b), hits, triggered, queue)
         else:
             s_cell = a if sa != NONE else b
             other = b if s_cell == a else a
             color[a], color[b] = color[b], color[a]
             special[a], special[b] = special[b], special[a]
+            triggered.add(other)
             if special[other] == COLOR_BOMB:
-                c = color[s_cell]
-                triggered[other] = 1
                 res.specials_triggered += 1
-                self._hit(other, hitmark, hitlist)
-                for i in range(n):
-                    if color[i] == c:
-                        self._hit(i, hitmark, hitlist)
-                        if special[i] != NONE and not triggered[i]:
-                            triggered[i] = 1
-                            queue.append(i)
+                hits.add(other)
+                c = color[s_cell]
+                self._hit([i for i in range(n) if color[i] == c], hits, triggered, queue)
             else:
-                triggered[other] = 1
                 queue.append(other)
-        self._run_triggers(queue, triggered, hitmark, hitlist, res)
-        self._apply_hits(hitlist, [], res)
+        self._run_triggers(hits, triggered, queue, res)
+        self._apply_hits(hits, res)
         self._gravity_refill()
         res.waves += 1
 
     # ----------------------------------------------------- gravity and refill
 
     def _gravity_refill(self):
-        w, h, kind = self.w, self.h, self.kind
+        w, kind, color, special = self.w, self.kind, self.color, self.special
         for x in range(w):
-            seg = []
-            top = True
-            for y in range(h + 1):
-                if y == h:
-                    self._settle(seg, top)
-                    break
-                i = y * w + x
+            column = kind[x::w]
+            if EMPTY not in column:
+                continue
+            # Walk up from the lowest empty cell. Every cell between "free" and i is empty or
+            # void; the next tile drops to "free".
+            column.reverse()
+            free = self.n - w + x - w * column.index(EMPTY)
+            for i in range(free, -1, -w):
                 k = kind[i]
-                if k == BOX or k == STONE:
-                    self._settle(seg, top)
-                    seg = []
-                    top = False
-                elif k != VOID:
-                    seg.append(i)
-
-    def _settle(self, seg, refill):
-        if not seg:
-            return
-        kind, color, special = self.kind, self.color, self.special
-        tiles = [(color[i], special[i]) for i in seg if kind[i] == TILE]
-        empties = len(seg) - len(tiles)
-        if empties == 0:
-            return
-        for k, i in enumerate(seg):
-            if k < empties:
-                kind[i] = EMPTY
-                color[i] = -1
-                special[i] = NONE
-            else:
-                kind[i] = TILE
-                color[i], special[i] = tiles[k - empties]
-        if refill:
-            for k in range(empties - 1, -1, -1):
-                i = seg[k]
-                kind[i] = TILE
-                color[i] = self.rng.next_int(self.num_colors)
-                special[i] = NONE
+                if k == TILE:
+                    while kind[free] == VOID:
+                        free -= w
+                    if free != i:
+                        kind[free], color[free], special[free] = TILE, color[i], special[i]
+                        kind[i], color[i], special[i] = EMPTY, -1, NONE
+                    free -= w
+                elif k == BOX or k == STONE:
+                    free = i - w  # nothing falls through a blocker
+            # What is left above the first blocker is refilled, from the lowest cell up.
+            for i in range(free, -1, -w):
+                if kind[i] != VOID:
+                    kind[i], color[i], special[i] = TILE, self.rng.next_int(self.num_colors), NONE
 
     # --------------------------------------------------------- generation
 

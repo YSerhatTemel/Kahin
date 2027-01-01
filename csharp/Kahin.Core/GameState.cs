@@ -7,7 +7,8 @@ namespace Kahin.Core
     /// <summary>
     /// A level in progress: board, goals, counters and the random generator.
     /// The rules live in GameState.Resolve.cs and follow docs/RULES.md; python/kahin/core.py
-    /// is the reference implementation with the same method names in snake_case.
+    /// is the reference implementation with the same method names in snake_case. The scans
+    /// for valid moves and matches, where agents spend most of their time, are in GameState.Scan.cs.
     ///
     /// Invariant: Colors[i] &gt;= 0 exactly when cell i holds a tile that is not a color bomb,
     /// so Colors[i] is also the cell's match color.
@@ -50,8 +51,10 @@ namespace Kahin.Core
         public int TotalSpecialsTriggered;
         public int Shuffles;
 
-        /// <summary>Optional callback after every wave (not copied by Clone).</summary>
+        /// <summary>Optional callback after every wave (not copied by Clone or CopyFrom).</summary>
         public Action<WaveEvent> WaveListener;
+
+        Work work; // made on first use, never copied: see GameState.Resolve.cs
 
         public GameState(int width, int height, int numColors, Rng rng)
         {
@@ -68,24 +71,32 @@ namespace Kahin.Core
             Ice = new int[N];
         }
 
-        GameState(GameState o)
+        public GameState Clone()
         {
-            Width = o.Width;
-            Height = o.Height;
-            N = o.N;
-            NumColors = o.NumColors;
-            Rng = o.Rng.Clone();
-            Kinds = (CellKind[])o.Kinds.Clone();
-            Colors = (int[])o.Colors.Clone();
-            Specials = (SpecialKind[])o.Specials.Clone();
-            Hp = (int[])o.Hp.Clone();
-            Ice = (int[])o.Ice.Clone();
+            var copy = new GameState(Width, Height, NumColors, new Rng(0));
+            copy.CopyFrom(this);
+            return copy;
+        }
+
+        /// <summary>
+        /// Makes this state an independent copy of another one of the same size. Like Clone, but it
+        /// reuses this state's arrays: an agent can run all its simulations on one state.
+        /// </summary>
+        public void CopyFrom(GameState o)
+        {
+            if (!SameShape(o)) throw new ArgumentException("the boards differ in size or number of colors");
+            Rng.State = o.Rng.State;
+            Array.Copy(o.Kinds, Kinds, N);
+            Array.Copy(o.Colors, Colors, N);
+            Array.Copy(o.Specials, Specials, N);
+            Array.Copy(o.Hp, Hp, N);
+            Array.Copy(o.Ice, Ice, N);
             Goals = o.Goals; // never changes after setup
             MovesTotal = o.MovesTotal;
             MovesLeft = o.MovesLeft;
             MovesUsed = o.MovesUsed;
             Status = o.Status;
-            Cleared = (int[])o.Cleared.Clone();
+            Array.Copy(o.Cleared, Cleared, MaxColors);
             BoxesDestroyed = o.BoxesDestroyed;
             StonesDestroyed = o.StonesDestroyed;
             IceCleared = o.IceCleared;
@@ -96,9 +107,10 @@ namespace Kahin.Core
             Shuffles = o.Shuffles;
         }
 
-        public GameState Clone()
+        /// <summary>True when CopyFrom(o) is possible.</summary>
+        public bool SameShape(GameState o)
         {
-            return new GameState(this);
+            return Width == o.Width && Height == o.Height && NumColors == o.NumColors;
         }
 
         // ------------------------------------------------------------------ setup
@@ -289,6 +301,12 @@ namespace Kahin.Core
         public void GetValidMoves(List<Move> output)
         {
             output.Clear();
+            if (CanPack)
+            {
+                PackRows(Buffers);
+                ScanMoves(Buffers, output);
+                return;
+            }
             for (int i = 0; i < N; i++)
             {
                 if (Kinds[i] != CellKind.Tile) continue;
@@ -299,6 +317,11 @@ namespace Kahin.Core
 
         public bool HasValidMove()
         {
+            if (CanPack)
+            {
+                PackRows(Buffers);
+                return ScanMoves(Buffers, null);
+            }
             for (int i = 0; i < N; i++)
             {
                 if (Kinds[i] != CellKind.Tile) continue;
@@ -396,6 +419,15 @@ namespace Kahin.Core
 
         public MoveResult ApplyMove(int a, int b)
         {
+            var res = new MoveResult();
+            ApplyMove(a, b, res);
+            return res;
+        }
+
+        /// <summary>The same move, but the outcome goes into the caller's res (cleared first), so
+        /// that simulations allocate nothing.</summary>
+        public void ApplyMove(int a, int b, MoveResult res)
+        {
             if (Status != GameStatus.Playing) throw new InvalidOperationException("the level is over");
             if (a > b)
             {
@@ -404,20 +436,21 @@ namespace Kahin.Core
                 b = t;
             }
             if (!IsValidMove(a, b)) throw new ArgumentException("invalid move (" + a + ", " + b + ")");
-            var res = new MoveResult();
+            res.Clear();
             MovesLeft--;
             MovesUsed++;
+            Work k = Buffers;
             if (Specials[a] != SpecialKind.None || Specials[b] != SpecialKind.None)
             {
-                Activation(a, b, res);
-                Cascade(-1, -1, res);
+                Activation(k, a, b, res);
+                Cascade(k, -1, -1, res);
             }
             else
             {
                 int t = Colors[a];
                 Colors[a] = Colors[b];
                 Colors[b] = t;
-                Cascade(a, b, res);
+                Cascade(k, a, b, res);
             }
             TotalWaves += res.Waves;
             TotalTilesCleared += res.TilesCleared;
@@ -425,8 +458,7 @@ namespace Kahin.Core
             TotalSpecialsTriggered += res.SpecialsTriggered;
             if (GoalsDone()) Status = GameStatus.Won;
             else if (MovesLeft <= 0) Status = GameStatus.Lost;
-            else EnsurePlayable();
-            return res;
+            else if (!CanPack || !ScanMoves(k, null)) EnsurePlayable(); // the rows are still packed from the last FindGroups
         }
 
         // ------------------------------------------------------------- snapshots

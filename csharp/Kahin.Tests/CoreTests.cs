@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Kahin.Agents;
 using Kahin.Core;
 using Xunit;
@@ -80,6 +81,52 @@ namespace Kahin.Tests
         }
 
         [Fact]
+        public void ReusedStateAndResultPlayLikeNewOnes()
+        {
+            LevelData level = TestData.LevelById("L21");
+            GameState reused = GameState.FromLevel(level, 1);
+            var res = new MoveResult();
+            for (ulong seed = 0; seed < 20; seed++)
+            {
+                GameState st = GameState.FromLevel(level, seed);
+                var agent = new RandomAgent(seed);
+                while (st.Status == GameStatus.Playing)
+                {
+                    reused.CopyFrom(st);
+                    Move m = agent.ChooseMove(st);
+                    reused.ApplyMove(m.A, m.B, res);
+                    Assert.Equal(st.ApplyMove(m).ToArray(), res.ToArray());
+                    Assert.Equal(st.Snapshot(), reused.Snapshot());
+                    Assert.Equal(st.Counters(), reused.Counters());
+                    Assert.Equal(st.Rng.State, reused.Rng.State);
+                }
+            }
+            Assert.Throws<ArgumentException>(() => reused.CopyFrom(new GameState(3, 3, 5, new Rng(0))));
+        }
+
+        [Fact]
+        public void ScansAgreeWithTheRules()
+        {
+            var rng = new Rng(5);
+            for (int n = 0; n < 1000; n++)
+            {
+                GameState st = RandomBoard(rng);
+                string board = st.Snapshot();
+                var expected = new List<Move>();
+                for (int i = 0; i < st.N; i++)
+                {
+                    if (st.X(i) < st.Width - 1 && st.IsValidMove(i, i + 1)) expected.Add(new Move(i, i + 1));
+                    if (st.IsValidMove(i, i + st.Width)) expected.Add(new Move(i, i + st.Width));
+                }
+                Assert.True(expected.SequenceEqual(st.GetValidMoves()), "valid moves of " + board);
+                Assert.True(expected.Count > 0 == st.HasValidMove(), "has a valid move: " + board);
+                if (expected.Count == 0) continue;
+                st.ApplyMove(expected[rng.NextInt(expected.Count)]);
+                if (st.Status != GameStatus.Stuck) Assert.False(st.HasAnyMatch(), "a match is left after a move on " + board);
+            }
+        }
+
+        [Fact]
         public void RandomPlayKeepsInvariants()
         {
             foreach (LevelData level in TestData.AllLevels())
@@ -118,6 +165,42 @@ namespace Kahin.Tests
                 while (st.Status == GameStatus.Playing) st.ApplyMove(agent.ChooseMove(st));
                 Assert.NotEqual(GameStatus.Playing, st.Status);
             }
+        }
+
+        [Fact]
+        public void AgentsDoNotChangeTheirState()
+        {
+            GameState st = GameState.FromLevel(TestData.LevelById("L21"), 9);
+            GameState copy = st.Clone();
+            foreach (string spec in new[] { "random", "greedy", "mcts20" })
+            {
+                AgentFactory.Create(spec, 1).ChooseMove(st);
+                Assert.Equal(copy.Snapshot(), st.Snapshot());
+                Assert.Equal(copy.Counters(), st.Counters());
+                Assert.Equal(copy.Rng.State, st.Rng.State);
+            }
+        }
+
+        /// <summary>Any mix of cells, also ones that normal play never reaches. Boards wider or
+        /// higher than 10 are not packed (GameState.Scan.cs).</summary>
+        static GameState RandomBoard(Rng rng)
+        {
+            int width = 1 + rng.NextInt(12);
+            int height = 1 + rng.NextInt(12);
+            int colors = 4 + rng.NextInt(3);
+            string[] odd = { "##0", "..0", "B10", "S20", "**0" };
+            var rows = new string[height];
+            for (int y = 0; y < height; y++)
+            {
+                var cells = new string[width];
+                for (int x = 0; x < width; x++)
+                {
+                    int k = rng.NextInt(24);
+                    cells[x] = k < 5 ? odd[k] : rng.NextInt(colors) + (k < 8 ? "hvb".Substring(k - 5, 1) : "-") + "0";
+                }
+                rows[y] = string.Join(",", cells);
+            }
+            return GameState.FromSnapshot(string.Join("/", rows), colors, rng.NextU64(), 10, new[] { new GoalData("color", 0, 9999) });
         }
 
         static void CheckInvariants(GameState st)

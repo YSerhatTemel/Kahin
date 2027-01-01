@@ -14,7 +14,7 @@
    PICTURE: the live board in its aubergine tray, six gem shapes, crates, stones and ice
    COLOUR and TYPE: white page, aubergine tray, coral accent; Fredoka for titles, Inter for text
    LAYOUT: board on the left (top on phones), a tabbed panel for Play, Edit and Playtest */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--ok:light-dark(#1d7f4e,#5fd39a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--quiet:light-dark(#958aa1,#7f738b);--ok:light-dark(#1d7f4e,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -59,6 +59,7 @@ header p{margin:4px 0 0;color:var(--muted);max-width:62ch}
 main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:4px max(4vw,16px) 40px;max-width:1240px;margin:0 auto;align-items:start}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative}
+@media(min-width:861px) and (min-height:780px){.stage{position:sticky;top:16px}} /* the board stays in view next to a long panel */
 .tray{background:var(--tray);border-radius:22px;padding:clamp(8px,1.6vw,16px);box-shadow:0 18px 40px -18px rgba(44,32,55,.55),inset 0 1px 0 rgba(255,255,255,.08)}
 .hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:#f3edf7;padding:2px 4px 12px}
 .moves{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:74px;height:64px;border-radius:16px;background:rgba(255,255,255,.08)}
@@ -95,6 +96,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
 .banner p{margin:0 0 14px;color:var(--muted)}
 .btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:600;background:var(--accent);color:#fff}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:40px;padding:6px 12px;font-size:14px}
 .btn:disabled{opacity:.5;cursor:default}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
@@ -123,6 +125,12 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
   .pane.on{display:block}
   .pane h3{font-size:20px;margin:0 0 8px}
   .pane p{margin:0 0 12px}
+  .pane .split{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+  .head h3{margin:0}
+  .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin:0 0 8px}
+  .two label{font-size:13px;color:var(--muted)}
+  input[type=text]{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px;min-height:44px;font-size:16px}
   .field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
   .field:last-child{border-bottom:0}
   .stepper{display:flex;align-items:center;gap:4px}
@@ -153,22 +161,38 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
   .bars{display:flex;flex-direction:column;gap:8px;margin:10px 0}
   .bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px}
   .bar .track{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
-  .bar .track i{display:block;height:100%;border-radius:7px}
+  .bar .track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--quiet)}
+  .bar.ref .track i{background:var(--accent)}
   .bar output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-  .hist{position:relative;height:150px;margin:6px 0 4px}
-  .hist svg{position:absolute;inset:0;width:100%;height:100%}
+  .chart{position:relative;margin:6px 0 4px}
+  .chart svg{display:block;width:100%;height:150px;overflow:visible;font-size:11px}
+  .chart svg:focus-visible{outline-offset:4px;border-radius:6px}
+  .chart text{fill:var(--muted)}
+  .chart text.strong{fill:var(--ink);font-size:13px;font-weight:600}
+  .chart .axis{stroke:var(--line)}
+  .chart .limit{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+  .chart .quiet{fill:var(--quiet)}
+  .chart .ours{fill:var(--accent)}
+  .chart circle{stroke:var(--card);stroke-width:2}
+  .chart .range{stroke:var(--accent);stroke-width:2;stroke-linecap:round;opacity:.55}
+  .chart .on{stroke:var(--ink)}
+  .tip{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--ink);color:var(--bg);border-radius:8px;padding:5px 9px;font-size:13px;line-height:1.3;white-space:nowrap}
+  .tip b{display:block}
+  tr.ours td{font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,transparent)}
   table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
   th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
-  th:first-child,td:first-child{text-align:left}
+  th:first-child,td:first-child{text-align:left;white-space:nowrap}
+  details{margin:10px 0 0}
+  summary{cursor:pointer;font-weight:600;min-height:32px}
   </style>
   <section class="panel" aria-label="Tools">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-play" aria-selected="true" data-t="tabPlay">Play</button>
-      <button role="tab" id="tab-edit" aria-selected="false" data-t="tabEdit">Edit</button>
-      <button role="tab" id="tab-test" aria-selected="false" data-t="tabTest">Playtest</button>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" id="tab-play" aria-controls="pane-play" aria-selected="true" data-t="tabPlay">Play</button>
+      <button role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1" data-t="tabEdit">Edit</button>
+      <button role="tab" id="tab-test" aria-controls="pane-test" aria-selected="false" tabindex="-1" data-t="tabTest">Playtest</button>
     </div>
 
-    <div class="pane on" id="pane-play">
+    <div class="pane on" id="pane-play" role="tabpanel" aria-labelledby="tab-play">
       <h3 id="lv-name"></h3>
       <p class="small" id="lv-desc"></p>
       <p data-t="playHelp">Swap two neighbouring gems to line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Swap a special to fire it; swap two specials to combine them.</p>
@@ -176,13 +200,23 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
         <button class="btn" id="hint" data-t="hint">Hint</button>
         <button class="btn alt" id="restart" data-t="restart">Restart</button>
         <button class="btn alt" id="newboard" data-t="newBoard">New board</button>
+        <button class="btn alt" id="editcopy">Edit a copy</button>
       </div>
-      <p class="msg" id="play-msg"></p>
-      <p class="small"><span data-t="seed">Seed</span> <span id="seed"></span></p>
+      <p class="msg" id="play-msg" role="status"></p>
+      <h3 class="split" data-t="watchTitle">Watch an agent</h3>
+      <p class="small" data-t="watchHelp">The agent plays this board move by move. On a fresh board you see the very game that the batch test counts.</p>
+      <div class="row">
+        <select id="watch-agent" data-l="watchAgent"><option value="random">Random</option><option value="greedy" selected>Greedy</option><option value="mcts50">MCTS-50</option><option value="mcts200">MCTS-200</option></select>
+        <button class="btn alt" id="watch">Watch</button>
+      </div>
+      <p class="small" style="margin-top:14px"><span data-t="seed">Seed</span> <span id="seed"></span></p>
     </div>
 
-    <div class="pane" id="pane-edit">
-      <h3 data-t="editTitle">Your level</h3>
+    <div class="pane" id="pane-edit" role="tabpanel" aria-labelledby="tab-edit">
+      <div class="head">
+        <h3 data-t="editTitle">Your level</h3>
+        <div class="row"><button class="btn alt sm" id="undo" data-t="undo" aria-keyshortcuts="Control+Z" disabled>Undo</button><button class="btn alt sm" id="redo" data-t="redo" aria-keyshortcuts="Control+Y" disabled>Redo</button></div>
+      </div>
       <p class="small" data-t="editHelp">Pick a tool and paint on the board. Your level is saved in this browser.</p>
       <div class="tools" id="tools"></div>
       <div class="field"><span data-t="width">Width</span><div class="stepper" data-k="width"><button aria-label="−">−</button><output></output><button aria-label="+">+</button></div></div>
@@ -201,35 +235,44 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(
         <label class="check"><input type="checkbox" id="g-stone"><span data-t="goalStone">Break all stones</span></label>
         <label class="check"><input type="checkbox" id="g-ice"><span data-t="goalIce">Clear all ice</span></label>
       </div>
-      <p class="msg" id="edit-msg"></p>
+      <p class="msg" id="edit-msg" role="status"></p>
       <div class="row" style="margin:6px 0 14px">
         <button class="btn" id="playmine" data-t="playMine">Play it</button>
         <button class="btn alt" id="testmine" data-t="testMine">Playtest it</button>
         <button class="btn alt" id="clearmine" data-t="clearMine">Start over</button>
       </div>
       <h3 data-t="jsonTitle">Level file</h3>
-      <p class="small" data-t="jsonHelp">The same JSON the C# core, the runner and Unity read. Paste a level here to load it.</p>
+      <p class="small" data-t="jsonHelp">The same JSON the C# core, the runner and Unity read. Save it into the levels folder, or paste a level here to load it.</p>
+      <div class="two">
+        <label><span data-t="levelName">Name</span><input type="text" id="m-name" maxlength="60" autocomplete="off"></label>
+        <label><span data-t="levelId">Id</span><input type="text" id="m-id" maxlength="24" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <p class="small" data-t="idHelp">The id picks the starting boards: with the same id, the C# and Python runners play the same boards.</p>
       <textarea id="json" spellcheck="false" aria-label="Level JSON"></textarea>
       <div class="row" style="margin-top:8px">
+        <button class="btn alt" id="savefile" data-t="saveFile">Save file</button>
+        <button class="btn alt" id="openfile" data-t="openFile">Open file</button>
         <button class="btn alt" id="copy" data-t="copy">Copy</button>
         <button class="btn alt" id="load" data-t="load">Load pasted level</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
       </div>
     </div>
 
-    <div class="pane" id="pane-test">
+    <div class="pane" id="pane-test" role="tabpanel" aria-labelledby="tab-test">
       <h3 data-t="testTitle">Let the agents play</h3>
-      <p class="small" data-t="testHelp">Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans with 50 simulations per move.</p>
+      <p class="small" data-t="testHelp">Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans ahead with 50 or 200 simulated games per move.</p>
       <label class="check"><input type="checkbox" id="a-random" checked><span>Random</span></label>
       <label class="check"><input type="checkbox" id="a-greedy" checked><span>Greedy</span></label>
-      <label class="check"><input type="checkbox" id="a-mcts"><span data-t="mctsLabel">MCTS-50 (slower)</span></label>
+      <label class="check"><input type="checkbox" id="a-mcts50"><span>MCTS-50</span></label>
+      <label class="check"><input type="checkbox" id="a-mcts200"><span data-t="mcts200Label">MCTS-200 (strongest, takes longest)</span></label>
       <div class="row" style="margin-top:6px">
-        <select id="runs" aria-label="Runs"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select>
+        <select id="runs" data-l="runsLabel"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option><option value="500">500</option></select>
         <span class="small" data-t="runsLabel">games per agent</span>
         <button class="btn" id="run" data-t="run">Run playtest</button>
         <button class="btn alt" id="stop" data-t="stop" disabled>Stop</button>
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
-      <p class="small" id="prog-text"></p>
+      <p class="small" id="prog-text" role="status"></p>
       <div id="results"></div>
     </div>
   </section>
@@ -276,16 +319,22 @@ const T = {
     lede: 'Play a match-3 level, paint your own, and let AI agents playtest it to estimate how hard it is.',
     movesLeft: 'moves', tabPlay: 'Play', tabEdit: 'Edit', tabTest: 'Playtest',
     playHelp: 'Swap two neighbouring gems to line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Swap a special to fire it; swap two specials to combine them.',
-    hint: 'Hint', restart: 'Restart', newBoard: 'New board', seed: 'Seed',
+    hint: 'Hint', restart: 'Restart', newBoard: 'New board', seed: 'Seed', editCopy: 'Edit a copy', editMine: 'Edit',
+    boardPlay: 'Board: arrow keys move, Enter selects, then an arrow key swaps', boardEdit: 'Board: arrow keys move, Enter paints',
+    watchTitle: 'Watch an agent', watchAgent: 'Agent', watch: 'Watch', unwatch: 'Stop',
+    watchHelp: 'The agent plays this board move by move. On a fresh board you see the very game that the batch test counts.',
     editTitle: 'Your level', editHelp: 'Pick a tool and paint on the board. Your level is saved in this browser.',
     width: 'Width', height: 'Height', colors: 'Gem colors', moveLimit: 'Move limit', goalsTitle: 'Goals',
-    addGoal: 'Add color goal', goalBox: 'Break all crates', goalStone: 'Break all stones', goalIce: 'Clear all ice',
+    addGoal: 'Add color goal', gems: ['Red circle', 'Green square', 'Blue diamond', 'Yellow triangle', 'Purple hexagon', 'Orange star'], goalBox: 'Break all crates', goalStone: 'Break all stones', goalIce: 'Clear all ice', removeGoal: 'Remove goal',
+    undo: 'Undo', redo: 'Redo', copyReady: 'This is a copy. Undo brings your previous level back.',
     playMine: 'Play it', testMine: 'Playtest it', clearMine: 'Start over', jsonTitle: 'Level file',
-    jsonHelp: 'The same JSON the C# core, the runner and Unity read. Paste a level here to load it.',
+    jsonHelp: 'The same JSON the C# core, the runner and Unity read. Save it into the levels folder, or paste a level here to load it.',
+    levelName: 'Name', levelId: 'Id', idHelp: 'The id picks the starting boards: with the same id, the C# and Python runners play the same boards.',
+    saveFile: 'Save file', openFile: 'Open file', fileSaved: 'File saved.', noSave: 'Files cannot be saved here. Copy the text instead.', notJson: 'This is not a level file (JSON).',
     copy: 'Copy', copied: 'Copied.', load: 'Load pasted level', loaded: 'Level loaded.',
     testTitle: 'Let the agents play',
-    testHelp: 'Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans with 50 simulations per move.',
-    mctsLabel: 'MCTS-50 (slower)', runsLabel: 'games per agent', run: 'Run playtest', stop: 'Stop',
+    testHelp: 'Each agent plays the level many times from the same starting boards. Random is a lower bound, greedy looks one move ahead, MCTS plans ahead with 50 or 200 simulated games per move.',
+    mcts200Label: 'MCTS-200 (strongest, takes longest)', runsLabel: 'games per agent', run: 'Run playtest', stop: 'Stop',
     foot1: 'Kâhin is a side project: a match-3 game whose levels are playtested by agents to predict how hard they are for players. These rules are the same ones the C# core and the Python reference use; the same seeds give the same games in all three.',
     foot2: 'Agent results describe agents, not people. Turning them into player pass rates needs playtest data, which is the project\'s next step.',
     won: 'Level complete', lost: 'Out of moves', stuck: 'No moves left',
@@ -300,25 +349,35 @@ const T = {
     verdictNote: 'Based on the greedy agent\'s win rate at this move limit.',
     winAt: n => `Win rate at ${n} moves`, needTitle: 'Moves the greedy agent needed',
     needNote: 'Each bar counts the games that took that many moves to win; the line is the current limit.',
-    suggest: 'Move limit for a target win rate (greedy)', target: 'target', limit: 'limit', never: 'not reached',
-    colAgent: 'agent', colWin: 'win', colProg: 'progress', colBest: 'best 5%',
-    best5: 'best 5% = moves used by the best 5% of games, the strongest single predictor in Kristensen et al. (2020).',
+    suggest: 'Move limit for a target win rate (greedy)', target: 'target', limit: 'limit', never: 'not reached', use: 'Use', used: n => `The move limit is now ${n}.`,
+    colAgent: 'agent', colWin: 'win', colRange: '95% range', colProg: 'progress', colBest: 'best 5%', colLevel: 'level',
+    best5: '95% range = where the win rate would settle with many more games. Best 5% = moves used by the best 5% of games, the strongest single predictor in Kristensen et al. (2020).',
+    compare: a => `Next to the sample levels (${a} win rate)`, thisLevel: 'This level', nearest: 'Closest samples:', order: 'All levels from easy to hard',
+    rank: (n, e, h, s) => { const are = k => `${k} ${k === 1 ? 'is' : 'are'}`; return `Of ${n} sample levels, ${are(e)} easier and ${are(h)} harder` + (s ? `; ${are(s)} just as hard.` : '.'); },
+    otherLimit: 'The MCTS games were played with another move limit. Run the playtest again to see them for this one.',
+    inMoves: (m, c) => `${m} ${m === 1 ? 'move' : 'moves'}: ${c} ${c === 1 ? 'game' : 'games'}`,
     noAgent: 'Choose at least one agent.', sameSeeds: 'Same seeds as the C# and Python runners: for the sample levels, the random and greedy results here match theirs exactly for the same number of games.'
   },
   tr: {
     lede: 'Bir match-3 bölümü oyna, kendi bölümünü çiz ve yapay zekâ ajanlarına test ettirip ne kadar zor olduğunu gör.',
     movesLeft: 'hamle', tabPlay: 'Oyna', tabEdit: 'Düzenle', tabTest: 'Test et',
     playHelp: 'Komşu iki taşı yer değiştir, üç ya da daha fazlasını hizala. Dörtlü roket, L ya da T bomba, beşli renk bombası yapar. Özel taşı oynatınca patlar; iki özel taşı birleştirince güçlenir.',
-    hint: 'İpucu', restart: 'Baştan', newBoard: 'Yeni tahta', seed: 'Seed',
+    hint: 'İpucu', restart: 'Baştan', newBoard: 'Yeni tahta', seed: 'Seed', editCopy: 'Kopyasını düzenle', editMine: 'Düzenle',
+    boardPlay: 'Tahta: ok tuşlarıyla gez, Enter ile seç, sonra bir ok tuşuyla yer değiştir', boardEdit: 'Tahta: ok tuşlarıyla gez, Enter ile çiz',
+    watchTitle: 'Ajanı izle', watchAgent: 'Ajan', watch: 'İzle', unwatch: 'Durdur',
+    watchHelp: 'Ajan bu tahtayı hamle hamle oynar. Yeni açılmış bir tahtada izlediğin oyun, toplu testte sayılan oyunun aynısıdır.',
     editTitle: 'Senin bölümün', editHelp: 'Bir araç seç ve tahtaya çiz. Bölümün bu tarayıcıda saklanır.',
     width: 'Genişlik', height: 'Yükseklik', colors: 'Taş rengi', moveLimit: 'Hamle sınırı', goalsTitle: 'Hedefler',
-    addGoal: 'Renk hedefi ekle', goalBox: 'Tüm kasaları kır', goalStone: 'Tüm taşları kır', goalIce: 'Tüm buzu temizle',
+    addGoal: 'Renk hedefi ekle', gems: ['Kırmızı daire', 'Yeşil kare', 'Mavi elmas', 'Sarı üçgen', 'Mor altıgen', 'Turuncu yıldız'], goalBox: 'Tüm kasaları kır', goalStone: 'Tüm kayaları kır', goalIce: 'Tüm buzu temizle', removeGoal: 'Hedefi kaldır',
+    undo: 'Geri al', redo: 'Yinele', copyReady: 'Bu bir kopya. Önceki bölümüne "Geri al" ile dönebilirsin.',
     playMine: 'Oyna', testMine: 'Test et', clearMine: 'Sıfırla', jsonTitle: 'Bölüm dosyası',
-    jsonHelp: 'C# çekirdeğin, koşucunun ve Unity\'nin okuduğu JSON\'un aynısı. Bir bölümü buraya yapıştırıp yükleyebilirsin.',
+    jsonHelp: 'C# çekirdeğin, koşucunun ve Unity\'nin okuduğu JSON\'un aynısı. levels klasörüne kaydedebilir ya da bir bölümü buraya yapıştırıp yükleyebilirsin.',
+    levelName: 'Ad', levelId: 'Kimlik', idHelp: 'Başlangıç tahtalarını kimlik belirler: aynı kimlikle C# ve Python koşucuları da aynı tahtaları oynar.',
+    saveFile: 'Dosyaya kaydet', openFile: 'Dosya aç', fileSaved: 'Dosya kaydedildi.', noSave: 'Dosya burada kaydedilemiyor. Metni kopyala.', notJson: 'Bu bir bölüm dosyası (JSON) değil.',
     copy: 'Kopyala', copied: 'Kopyalandı.', load: 'Yapıştırılanı yükle', loaded: 'Bölüm yüklendi.',
     testTitle: 'Ajanlar oynasın',
-    testHelp: 'Her ajan bölümü aynı başlangıç tahtalarından defalarca oynar. Random alt sınırdır, greedy bir hamle ileriye bakar, MCTS her hamlede 50 simülasyonla plan yapar.',
-    mctsLabel: 'MCTS-50 (yavaş)', runsLabel: 'oyun / ajan', run: 'Testi başlat', stop: 'Durdur',
+    testHelp: 'Her ajan bölümü aynı başlangıç tahtalarından defalarca oynar. Random alt sınırdır, greedy bir hamle ileriye bakar, MCTS her hamleden önce 50 ya da 200 oyun simüle ederek plan yapar.',
+    mcts200Label: 'MCTS-200 (en güçlü, en uzun süren)', runsLabel: 'oyun / ajan', run: 'Testi başlat', stop: 'Durdur',
     foot1: 'Kâhin bir yan proje: bölümleri ajanlara oynatıp oyuncular için zorluğunu tahmin eden bir match-3 oyunu. Buradaki kurallar C# çekirdeğiyle ve Python referansıyla aynı; aynı seed üçünde de aynı oyunu verir.',
     foot2: 'Ajan sonuçları ajanları anlatır, insanları değil. Bunları oyuncu geçme oranına çevirmek için oyuncu testi verisi gerekir; projenin sıradaki adımı bu.',
     won: 'Bölüm tamam', lost: 'Hamle bitti', stuck: 'Hamle kalmadı',
@@ -333,9 +392,13 @@ const T = {
     verdictNote: 'Greedy ajanın bu hamle sınırındaki kazanma oranına göre.',
     winAt: n => `${n} hamlede kazanma oranı`, needTitle: 'Greedy ajanın ihtiyaç duyduğu hamle',
     needNote: 'Her çubuk o kadar hamlede kazanılan oyunları sayar; çizgi şu anki sınır.',
-    suggest: 'Hedef kazanma oranı için hamle sınırı (greedy)', target: 'hedef', limit: 'sınır', never: 'ulaşılmadı',
-    colAgent: 'ajan', colWin: 'kazanma', colProg: 'ilerleme', colBest: 'en iyi %5',
-    best5: 'en iyi %5 = en iyi oyunların %5\'inin kullandığı hamle; Kristensen vd. (2020) bunu en güçlü tek tahminci olarak buldu.',
+    suggest: 'Hedef kazanma oranı için hamle sınırı (greedy)', target: 'hedef', limit: 'sınır', never: 'ulaşılmadı', use: 'Kullan', used: n => `Hamle sınırı ${n} oldu.`,
+    colAgent: 'ajan', colWin: 'kazanma', colRange: '%95 aralık', colProg: 'ilerleme', colBest: 'en iyi %5', colLevel: 'bölüm',
+    best5: '%95 aralık = çok daha fazla oyun oynansa kazanma oranının yerleşeceği aralık. En iyi %5 = en iyi oyunların %5\'inin kullandığı hamle; Kristensen vd. (2020) bunu en güçlü tek tahminci olarak buldu.',
+    compare: a => `Örnek bölümlerin yanında (${a} kazanma oranı)`, thisLevel: 'Bu bölüm', nearest: 'En yakın örnekler:', order: 'Kolaydan zora bütün bölümler',
+    rank: (n, e, h, s) => `${n} örnek bölümden ${e} tanesi bundan kolay, ${h} tanesi zor` + (s ? `, ${s} tanesi aynı zorlukta.` : '.'),
+    otherLimit: 'MCTS oyunları başka bir hamle sınırıyla oynanmıştı. Bu sınırdaki sonuç için testi yeniden çalıştır.',
+    inMoves: (m, c) => `${m} hamle: ${c} oyun`,
     noAgent: 'En az bir ajan seç.', sameSeeds: 'C# ve Python koşucularıyla aynı seed\'ler: örnek bölümlerde, aynı sayıda oyun için buradaki random ve greedy sonuçları onlarınkiyle birebir aynı.'
   }
 };
@@ -347,6 +410,12 @@ const store = {
   set(k, v) { try { localStorage.setItem('kahin.' + k, JSON.stringify(v)); } catch (e) {} }
 };
 const $ = id => document.getElementById(id);
+// Fills a row of buttons again without losing the keyboard focus
+function fill(box, html) {
+  const at = [...box.children].indexOf(document.activeElement);
+  box.innerHTML = html;
+  if (at >= 0 && box.children[at]) box.children[at].focus({ preventScroll: true });
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -354,13 +423,31 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEFAULT_MINE = { id: 'MINE', name: 'My level', width: 8, height: 8, colors: 5, moves: 20,
   grid: ['........', '........', '..IIII..', '..IDDI..', '..IDDI..', '..IIII..', '........', 'BBBBBBBB'],
   goals: [{ type: 'ice' }, { type: 'box' }] };
-let mine = store.get('mine') || JSON.parse(JSON.stringify(DEFAULT_MINE));
+const copyOf = x => JSON.parse(JSON.stringify(x));
+// A level from outside (a file, pasted text, this browser's storage): only the known fields, as
+// numbers and text. Throws when the board cannot be drawn; goals that make no sense are left out.
+function cleanLevel(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.grid)) throw new Error(t('notJson'));
+  const int = v => Math.round(Number(v)), goals = Array.isArray(d.goals) ? d.goals : [];
+  const lv = { id: cleanId(d.id), name: String(d.name || 'My level').slice(0, 60), width: int(d.width), height: int(d.height),
+    colors: int(d.colors), moves: int(d.moves), grid: d.grid.map(String), goals: [{ type: 'color', color: 0, count: 1 }] };
+  K.validateLevel(lv);
+  lv.goals = goals.filter(g => g && (g.type === 'color' ? g.color >= 0 && g.color < lv.colors && g.count > 0 : ['box', 'stone', 'ice'].includes(g.type)))
+    .map(g => g.type === 'color' ? { type: 'color', color: int(g.color), count: int(g.count) } : g.count > 0 ? { type: g.type, count: int(g.count) } : { type: g.type });
+  return lv;
+}
+const cleanId = s => String(s || '').replace(/[^\w-]/g, '').slice(0, 24) || 'MINE'; // also the file name
+let mine;
+try { mine = cleanLevel(store.get('mine')); } catch (e) { mine = copyOf(DEFAULT_MINE); }
 let current = 0;          // index into LEVELS, or -1 for my level
 let seedRun = 0;
 let state = null, shown = '', busy = false, sel = -1, tab = 'play', cursor = 0;
+let anim = 0;             // number of the move being animated; a new board or the editor ends it
+let watched = null;       // the agent that is playing on its own
 let tool = 'I', gColor = 0, gCount = 20;
 
 const levelNow = () => current < 0 ? mine : LEVELS[current];
+function endAnimation() { anim++; busy = false; }
 
 // ---------------------------------------------------------------- drawing
 function gemSvg(c, sp) {
@@ -386,6 +473,7 @@ function cellHtml(tok) {
 const tokens = snap => snap.split('/').flatMap(r => r.split(','));
 function renderBoard(snap, changed) {
   const board = $('board'), toks = tokens(snap), w = state.w;
+  if (cursor >= toks.length) cursor = 0;
   board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
   board.style.maxWidth = Math.round(w * 64) + 'px';
   board.classList.remove('edit');
@@ -417,20 +505,31 @@ function startLevel(keepSeed) {
   const lv = levelNow();
   if (!keepSeed) seedRun = 0;
   sel = -1;
+  endAnimation();
+  stopWatching();
   $('banner').classList.remove('show');
-  try {
-    state = K.GameState.fromLevel(lv, K.gameSeed(lv.id, seedRun));
-  } catch (e) {
-    $('play-msg').textContent = e.message;
-    return;
-  }
   $('play-msg').textContent = '';
   $('seed').textContent = `${lv.id} · run ${seedRun}`;
-  $('lv-name').textContent = current < 0 ? t('mine') : `${lv.id} · ${lv.name}`;
-  $('lv-desc').textContent = describe(lv);
+  nameLevel();
+  renderLevelStrip();
+  try {
+    state = K.GameState.fromLevel(lv, K.gameSeed(lv.id, seedRun));
+  } catch (e) {           // my level, not finished yet
+    state = null;
+    drawEditBoard();
+    $('board').classList.remove('edit');
+    $('play-msg').textContent = lv.goals.length ? e.message : t('errNoGoal');
+    return;
+  }
   renderBoard(state.snapshot());
   renderHud();
-  renderLevelStrip();
+  if (state.status !== K.PLAYING) endBanner();
+}
+function nameLevel() {
+  const lv = levelNow();
+  $('lv-name').textContent = current >= 0 ? `${lv.id} · ${lv.name}` : lv.name === DEFAULT_MINE.name ? t('mine') : lv.name;
+  $('lv-desc').textContent = describe(lv);
+  $('editcopy').textContent = t(current < 0 ? 'editMine' : 'editCopy');
 }
 function describe(lv) {
   const grid = lv.grid.join('');
@@ -447,9 +546,9 @@ async function play(a, b) {
   busy = true;
   sel = -1;
   document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
-  const frames = [];
+  const run = ++anim, frames = [];
   state.waveListener = e => frames.push(e);
-  const res = state.applyMove(a, b);
+  state.applyMove(a, b);
   state.waveListener = null;
   const speed = reduced ? 0 : 1;
   // show the swap
@@ -460,6 +559,7 @@ async function play(a, b) {
   if (speed && lo && hi) {
     lo.classList.add(horiz ? 'swapr' : 'swapd'); hi.classList.add(horiz ? 'swapl' : 'swapu');
     await sleep(150);
+    if (anim !== run) return;
   }
   const lo_i = Math.min(a, b), hi_i = Math.max(a, b);
   [toks[lo_i], toks[hi_i]] = [toks[hi_i], toks[lo_i]];
@@ -472,11 +572,13 @@ async function play(a, b) {
       if (el) el.classList.add('pop');
     }
     if (speed) await sleep(190);
+    if (anim !== run) return;
     const before = tokens(shown), after = tokens(f.board), changed = new Set();
     after.forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
     renderBoard(f.board, changed);
-    renderHudPartial();
+    renderHud();
     if (speed) await sleep(170);
+    if (anim !== run) return;
   }
   const final = state.snapshot();
   if (final !== shown) {
@@ -486,9 +588,8 @@ async function play(a, b) {
   }
   renderHud();
   busy = false;
-  if (state.status !== K.PLAYING) endBanner(res);
+  if (state.status !== K.PLAYING) endBanner();
 }
-function renderHudPartial() { renderHud(); }
 async function nudge(a, b) {
   for (const i of [a, b]) {
     const el = document.querySelector(`.c[data-i="${i}"]`);
@@ -505,16 +606,51 @@ function endBanner() {
   $('banner').classList.add('show');
 }
 $('b-again').onclick = () => { if (state.status === K.WON) seedRun++; startLevel(true); };
-$('b-next').onclick = () => { current = Math.min(LEVELS.length - 1, current + 1); startLevel(); };
+$('b-next').onclick = () => goTo(Math.min(LEVELS.length - 1, current + 1));
 $('restart').onclick = () => startLevel(true);
 $('newboard').onclick = () => { seedRun++; startLevel(true); };
+function highlight(cells) {
+  document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
+  for (const i of cells) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('hint'); }
+}
 $('hint').onclick = () => {
   if (busy) return;
   if (!state || state.status !== K.PLAYING) { $('play-msg').textContent = t('hintNone'); return; }
-  const m = new K.GreedyAgent(Date.now()).choose(state);
-  document.querySelectorAll('.c.hint').forEach(e => e.classList.remove('hint'));
-  for (const i of m) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('hint'); }
+  highlight(new K.GreedyAgent(Date.now()).choose(state));
   $('play-msg').textContent = t('hintShown');
+};
+$('editcopy').onclick = () => {
+  const lv = levelNow(), isCopy = current >= 0;
+  if (isCopy) mine = Object.assign(copyOf(lv), { id: lv.id + '-copy', name: lv.name + (lang === 'tr' ? ' (kopya)' : ' (copy)') });
+  setTab('edit');
+  if (isCopy) { $('edit-msg').textContent = t('copyReady'); $('edit-msg').className = 'msg ok'; }
+};
+
+// ------------------------------------------------------------------ watch
+// The agent gets the seed that the runners give it, so from a fresh board this is their game.
+function stopWatching() {
+  watched = null;
+  $('watch').textContent = t('watch');
+  $('hint').disabled = false;
+}
+$('watch').onclick = async () => {
+  if (watched) { stopWatching(); return; }
+  if (!state || state.status !== K.PLAYING) startLevel(true);
+  if (!state || state.status !== K.PLAYING) return;
+  const lv = levelNow(), spec = $('watch-agent').value, agent = K.makeAgent(spec, K.agentSeed(lv.id, spec, seedRun));
+  watched = agent;
+  $('watch').textContent = t('unwatch');
+  $('hint').disabled = true;
+  $('play-msg').textContent = '';
+  while (watched === agent && state.status === K.PLAYING) {
+    if (busy) { await sleep(40); continue; }  // a move of the player is still falling into place
+    const m = agent.choose(state);
+    highlight(m);
+    await sleep(reduced ? 500 : 320);
+    if (watched !== agent) { highlight([]); return; }
+    await play(m[0], m[1]);
+  }
+  if (watched === agent) stopWatching();
 };
 
 // pointer input: tap-tap or swipe
@@ -523,16 +659,19 @@ $('board').addEventListener('pointerdown', e => {
   const cell = e.target.closest('.c');
   if (!cell) return;
   const i = +cell.dataset.i;
+  try { $('board').setPointerCapture(e.pointerId); } catch (err) {} // also hear a release outside the board
   if (tab === 'edit') { painting = true; paint(i); e.preventDefault(); return; }
+  if (watched) stopWatching();                // the player takes over
   down = { i, x: e.clientX, y: e.clientY, size: cell.getBoundingClientRect().width };
-  try { $('board').setPointerCapture(e.pointerId); } catch (err) {}
 });
 $('board').addEventListener('pointermove', e => {
   if (tab === 'edit') {
     if (!painting) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const cell = el && el.closest && el.closest('.c');
-    if (cell) paint(+cell.dataset.i);
+    const points = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const p of points.length ? points : [e]) { // a fast stroke skips no cells
+      const el = document.elementFromPoint(p.clientX, p.clientY), cell = el && el.closest('#board .c');
+      if (cell) paint(+cell.dataset.i);
+    }
     return;
   }
   if (!down || !state) return;
@@ -547,7 +686,7 @@ $('board').addEventListener('pointermove', e => {
   play(from, ny * w + nx);
 });
 $('board').addEventListener('pointerup', () => {
-  painting = false;
+  endStroke();
   if (!down || !state) { down = null; return; }
   const i = down.i;
   down = null;
@@ -560,17 +699,18 @@ $('board').addEventListener('pointerup', () => {
   document.querySelectorAll('.c.sel').forEach(e => e.classList.remove('sel'));
   if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
 });
-$('board').addEventListener('pointercancel', () => { down = null; painting = false; });
+$('board').addEventListener('pointercancel', () => { down = null; endStroke(); });
 $('board').tabIndex = 0;
-$('board').setAttribute('aria-label', 'Board: arrow keys move, Enter selects, then an arrow key swaps');
 $('board').addEventListener('keydown', e => {
-  if (tab === 'edit' || !state || busy) return;
+  const editing = tab === 'edit';
+  if (!editing && (!state || busy)) return;
   const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const w = state.w;
+  const w = editing ? mine.width : state.w, h = editing ? mine.height : state.h;
+  if (dirs[e.key] || e.key === 'Enter' || e.key === ' ') { if (watched) stopWatching(); }
   if (dirs[e.key]) {
     e.preventDefault();
     const x = cursor % w + dirs[e.key][0], y = Math.floor(cursor / w) + dirs[e.key][1];
-    if (x < 0 || y < 0 || x >= w || y >= state.h) return;
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
     const next = y * w + x;
     if (sel >= 0) { const a = sel; cursor = next; play(a, next); return; }
     cursor = next;
@@ -579,6 +719,7 @@ $('board').addEventListener('keydown', e => {
     if (el) el.classList.add('cur');
   } else if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
+    if (editing) { paint(cursor); return; }
     sel = sel === cursor ? -1 : cursor;
     document.querySelectorAll('.c.sel').forEach(el => el.classList.remove('sel'));
     if (sel >= 0) { const el = document.querySelector(`.c[data-i="${sel}"]`); if (el) el.classList.add('sel'); }
@@ -589,37 +730,91 @@ $('board').addEventListener('keydown', e => {
 function renderLevelStrip() {
   const items = LEVELS.map((lv, k) => `<button data-k="${k}" aria-pressed="${k === current}"><b>${lv.id}</b><span>${lv.name}</span></button>`);
   items.push(`<button data-k="-1" aria-pressed="${current < 0}"><b>★</b><span>${t('mine')}</span></button>`);
-  $('levels').innerHTML = items.join('');
+  const strip = $('levels');
+  fill(strip, items.join(''));
+  const on = strip.querySelector('[aria-pressed=true]').getBoundingClientRect(), box = strip.getBoundingClientRect();
+  if (on.left < box.left || on.right > box.right) strip.scrollLeft += on.left - box.left - (box.width - on.width) / 2;
 }
 $('levels').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b || busy) return;
-  current = +b.dataset.k;
-  seedRun = 0;
-  if (tab === 'edit') {
-    if (current >= 0) setTab('play'); else { renderEditor(); renderLevelStrip(); }
-    return;
-  }
-  startLevel();
-  if (tab === 'test') renderResults(null);
+  if (b) goTo(+b.dataset.k);
 });
+function goTo(k) {
+  current = k;
+  seedRun = 0;
+  stopTest();
+  if (tab !== 'edit') { startLevel(); renderResults(); }
+  else if (k >= 0) setTab('play');
+}
 
 // ------------------------------------------------------------------ tabs
+const TABS = ['play', 'edit', 'test'];
 function setTab(name) {
+  endStroke();
+  const from = tab;
   tab = name;
-  for (const n of ['play', 'edit', 'test']) {
+  for (const n of TABS) {
     $('tab-' + n).setAttribute('aria-selected', String(n === name));
+    $('tab-' + n).tabIndex = n === name ? 0 : -1;
     $('pane-' + n).classList.toggle('on', n === name);
   }
-  if (name === 'edit') { current = -1; renderEditor(); renderLevelStrip(); }
-  else if (state) { startLevel(true); }
+  labelBoard();
+  if (name === 'edit') {
+    endAnimation();
+    stopWatching();
+    stopTest();
+    $('banner').classList.remove('show');
+    current = -1;
+    seedRun = 0;
+    renderEditor();
+    renderLevelStrip();
+  } else if (from === 'edit') {
+    startLevel(true);
+    renderResults();
+  }
 }
-$('tab-play').onclick = () => setTab('play');
-$('tab-edit').onclick = () => setTab('edit');
-$('tab-test').onclick = () => setTab('test');
+function labelBoard() { $('board').setAttribute('aria-label', t(tab === 'edit' ? 'boardEdit' : 'boardPlay')); }
+for (const n of TABS) $('tab-' + n).onclick = () => setTab(n);
+$('tabs').addEventListener('keydown', e => {
+  const k = { ArrowLeft: TABS.indexOf(tab) + 2, ArrowRight: TABS.indexOf(tab) + 1, Home: 0, End: 2 }[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  setTab(TABS[k % 3]);
+  $('tab-' + tab).focus();
+});
 
 // ---------------------------------------------------------------- editor
 let painting = false;
+// Undo: every finished change (a paint stroke, a button, an opened file) is one step. The steps
+// are kept with the level, so closing the page loses nothing.
+let saved = JSON.stringify(mine), past = [].concat(store.get('undo') || []).filter(s => { try { cleanLevel(JSON.parse(s)); return true; } catch (e) { return false; } }), future = [];
+function keepMine() {
+  const now = JSON.stringify(mine);
+  if (now !== saved) { past.push(saved); if (past.length > 100) past.shift(); future = []; }
+  saved = now;
+  store.set('mine', mine);
+  store.set('undo', past);
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
+}
+function travel(from, to) {
+  if (!from.length || painting) return;
+  to.push(saved);
+  saved = from.pop();
+  mine = JSON.parse(saved);
+  renderEditor();
+}
+$('undo').onclick = () => travel(past, future);
+$('redo').onclick = () => travel(future, past);
+document.addEventListener('keydown', e => {
+  if (tab !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest('input[type=text],textarea')) return;
+  const key = e.key.toLowerCase();
+  if (key === 'z' && !e.shiftKey) travel(past, future);
+  else if (key === 'y' || key === 'z') travel(future, past);
+  else return;
+  e.preventDefault();
+});
+function endStroke() { if (painting) { painting = false; keepMine(); } }
 const TOOLS = ['.', 'I', 'D', 'B', 'S', '#'];
 function toolIcon(ch) {
   if (ch === '.') return `<svg viewBox="0 0 100 100">${'<use href="#ph"/>'}</svg>`;
@@ -629,12 +824,12 @@ function toolIcon(ch) {
   return '<svg viewBox="0 0 100 100"><path d="M25 25 75 75M75 25 25 75" stroke="#999" stroke-width="8" stroke-linecap="round"/></svg>';
 }
 function renderEditor() {
-  $('tools').innerHTML = TOOLS.map(ch => `<button data-tool="${ch}" aria-pressed="${ch === tool}">${toolIcon(ch)}<span>${t('tools')[ch]}</span></button>`).join('');
+  fill($('tools'), TOOLS.map(ch => `<button data-tool="${ch}" aria-pressed="${ch === tool}">${toolIcon(ch)}<span>${t('tools')[ch]}</span></button>`).join(''));
   for (const el of document.querySelectorAll('#pane-edit .stepper')) {
     const k = el.dataset.k;
     el.querySelector('output').textContent = k === 'gcount' ? gCount : mine[k];
   }
-  $('swatches').innerHTML = Array.from({ length: mine.colors }, (_, c) => `<button data-c="${c}" aria-pressed="${c === gColor}" aria-label="color ${c}">${gemSvg(c, 0)}</button>`).join('');
+  fill($('swatches'), Array.from({ length: mine.colors }, (_, c) => `<button data-c="${c}" aria-pressed="${c === gColor}" aria-label="${t('gems')[c]}">${gemSvg(c, 0)}</button>`).join(''));
   const grid = mine.grid.join('');
   const has = { box: grid.includes('B'), stone: grid.includes('S'), ice: /[ID]/.test(grid) };
   mine.goals = mine.goals.filter(g => g.type === 'color' ? g.color < mine.colors : has[g.type]);
@@ -645,15 +840,18 @@ function renderEditor() {
   }
   $('glist').innerHTML = mine.goals.filter(g => g.type === 'color').map(g => {
     const k = mine.goals.indexOf(g);
-    return `<div class="gitem">${gemSvg(g.color, 0)}<span>${t('gColor')(g.count)}</span><button class="x" data-g="${k}" aria-label="remove">×</button></div>`;
+    return `<div class="gitem">${gemSvg(g.color, 0)}<span>${t('gColor')(g.count)}</span><button class="x" data-g="${k}" aria-label="${t('removeGoal')}">×</button></div>`;
   }).join('');
+  $('m-name').value = mine.name;
+  $('m-id').value = mine.id;
   drawEditBoard();
   validateMine();
-  store.set('mine', mine);
+  if (!painting) keepMine();
   $('json').value = JSON.stringify(mine, null, 2);
 }
 function drawEditBoard() {
   const board = $('board'), w = mine.width;
+  if (cursor >= w * mine.height) cursor = 0;
   board.classList.add('edit');
   board.style.gridTemplateColumns = `repeat(${w},minmax(0,1fr))`;
   board.style.maxWidth = Math.round(w * 64) + 'px';
@@ -664,7 +862,7 @@ function drawEditBoard() {
     else if (ch === 'B') inner = '<svg viewBox="0 0 100 100"><use href="#box"/></svg>';
     else if (ch === 'S') inner = '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
     else inner = iceStyle(ch === 'I' ? 1 : ch === 'D' ? 2 : 0) + '<svg viewBox="0 0 100 100"><use href="#ph"/></svg>';
-    html += `<div class="c ${cls}" data-i="${i}">${inner}</div>`;
+    html += `<div class="c ${cls}${i === cursor ? ' cur' : ''}" data-i="${i}">${inner}</div>`;
   });
   board.innerHTML = html;
   $('moves').textContent = mine.moves;
@@ -714,7 +912,7 @@ for (const el of document.querySelectorAll('#pane-edit .stepper')) {
       resize(k === 'width' ? v : mine.width, k === 'height' ? v : mine.height);
     } else if (k === 'colors') mine.colors = Math.max(3, Math.min(6, mine.colors + d));
     else if (k === 'moves') mine.moves = Math.max(1, Math.min(60, mine.moves + d));
-    else gCount = Math.max(1, Math.min(200, gCount + d * 5));
+    else gCount = gCount === 1 && d > 0 ? 5 : Math.max(1, Math.min(200, gCount + d * 5));
     renderEditor();
   };
   minus.onclick = () => step(-1);
@@ -734,162 +932,270 @@ for (const k of ['box', 'stone', 'ice']) {
 }
 $('playmine').onclick = () => { if (validateMine()) { current = -1; setTab('play'); } };
 $('testmine').onclick = () => { if (validateMine()) { current = -1; setTab('test'); } };
-$('clearmine').onclick = () => { mine = JSON.parse(JSON.stringify(DEFAULT_MINE)); renderEditor(); };
+$('clearmine').onclick = () => { mine = copyOf(DEFAULT_MINE); renderEditor(); };
+$('m-name').onchange = e => { mine.name = e.target.value.trim() || 'My level'; renderEditor(); };
+$('m-id').onchange = e => { mine.id = cleanId(e.target.value); renderEditor(); };
+function editMsg(text, kind) { $('edit-msg').textContent = text; $('edit-msg').className = 'msg ' + kind; }
+function loadText(text) {
+  try {
+    let d;
+    try { d = JSON.parse(text); } catch (e) { throw new Error(t('notJson')); }
+    const lv = cleanLevel(d);
+    K.validateLevel(d);
+    mine = lv;
+    renderEditor();
+    editMsg(t('loaded'), 'ok');
+  } catch (e) { editMsg(e.message, 'err'); }
+}
+$('savefile').onclick = async () => {
+  const name = mine.id + '.json', text = JSON.stringify(mine, null, 2);
+  try {
+    if (window.claude) {  // the Claude artifact viewer blocks download links, but can save files itself
+      await (await window.claude.use('downloads')).save({ filename: name, data: text });
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    editMsg(t('fileSaved'), 'ok');
+  } catch (e) { if (!(e && e.code === 'declined')) editMsg(t('noSave'), 'err'); }
+};
+$('openfile').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) loadText(await file.text());
+};
 $('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('json').value); $('edit-msg').textContent = t('copied'); }
+  try { await navigator.clipboard.writeText($('json').value); editMsg(t('copied'), 'ok'); }
   catch (e) { $('json').select(); }
 };
-$('load').onclick = () => {
-  try {
-    const d = JSON.parse($('json').value);
-    K.validateLevel(d);
-    mine = { id: 'MINE', name: d.name || 'My level', width: d.width, height: d.height, colors: d.colors, moves: d.moves, grid: d.grid.slice(), goals: d.goals.map(g => Object.assign({}, g)) };
-    renderEditor();
-    $('edit-msg').textContent = t('loaded');
-  } catch (e) { $('edit-msg').textContent = e.message; $('edit-msg').className = 'msg err'; }
-};
+$('load').onclick = () => loadText($('json').value);
 
 // --------------------------------------------------------------- playtest
-let worker = null, runStart = 0;
+const AGENTS = ['random', 'greedy', 'mcts50', 'mcts200']; // from weakest to strongest
+const AGENT_NAME = { random: 'Random', greedy: 'Greedy', mcts50: 'MCTS-50', mcts200: 'MCTS-200' };
+const SAMPLE = /*KAHIN_RESULTS*/; // win rate of every agent on the sample levels (results/, 100 games each)
+// Random and greedy do not look at the move limit, so they play with a very high one and their
+// games answer for every limit. MCTS plans with the moves it has left: its games count for one limit.
+const HIGH = 99, anyLimit = spec => spec === 'random' || spec === 'greedy';
+const levelKey = lv => JSON.stringify([lv.id, lv.width, lv.height, lv.colors, lv.grid, lv.goals]);
+let tested = null;        // what the last playtest measured: { key, limit, high, rows: { agent: [one per game] } }
+let crew = [], crewUrl = ''; // the workers of the running playtest
 const WORKER_SRC = `
 self.onmessage = function (e) {
-  const K = self.Kahin, d = e.data, lv = d.level, HIGH = 99, out = {};
-  let done = 0;
-  const total = d.agents.length * d.runs;
-  for (const spec of d.agents) {
-    const exact = spec === 'random' || spec === 'greedy';
-    const play = exact ? Object.assign({}, lv, { moves: HIGH }) : lv;
-    const rows = [];
-    for (let r = 0; r < d.runs; r++) {
-      const st = K.GameState.fromLevel(play, K.gameSeed(lv.id, r));
-      const ag = K.makeAgent(spec, K.agentSeed(lv.id, spec, r));
-      const traj = [];
-      while (st.status === K.PLAYING) { const m = ag.choose(st); st.applyMove(m[0], m[1]); traj.push(st.progressFraction()); }
-      rows.push({ won: st.status === K.WON, used: st.movesUsed, status: st.status, traj: traj });
-      done++;
-      if (done % 4 === 0 || done === total) postMessage({ type: 'progress', done: done, total: total });
-    }
-    out[spec] = { exact: exact, rows: rows };
-  }
-  postMessage({ type: 'done', out: out });
-};`;
-function stats(entry, limit) {
-  // per-run outcome at the real move limit
-  const runs = entry.rows.map(r => {
-    if (!entry.exact) return { won: r.won, used: r.used, progress: r.traj.length ? r.traj[r.traj.length - 1] : 0 };
-    const won = r.won && r.used <= limit;
-    const used = won ? r.used : Math.min(limit, r.used);
-    const k = Math.min(limit, r.traj.length) - 1;
-    return { won, used, progress: won ? 1 : (k >= 0 ? r.traj[k] : 0) };
+  const K = self.Kahin, d = e.data;
+  let rows = [], sent = Date.now();
+  d.games.forEach(function (g, k) {
+    const level = Object.assign({}, d.level, { moves: g.moves });
+    const st = K.GameState.fromLevel(level, K.gameSeed(level.id, g.run)), agent = K.makeAgent(g.spec, K.agentSeed(level.id, g.spec, g.run));
+    const progress = [];
+    while (st.status === K.PLAYING) { const m = agent.choose(st); st.applyMove(m[0], m[1]); progress.push(st.progressFraction()); }
+    rows.push({ spec: g.spec, run: g.run, won: st.status === K.WON, used: st.movesUsed, progress: progress });
+    if (k === d.games.length - 1 || Date.now() - sent > 60) { postMessage(rows); rows = []; sent = Date.now(); }
   });
-  const n = runs.length, wins = runs.filter(r => r.won).length;
-  const ranked = runs.slice().sort((p, q) => (q.won - p.won) || (p.used - q.used) || (q.progress - p.progress));
-  const k = Math.max(1, Math.ceil(0.05 * n));
-  return { win: wins / n, progress: runs.reduce((s, r) => s + r.progress, 0) / n,
-    best5: ranked.slice(0, k).reduce((s, r) => s + r.used, 0) / k };
+};`;
+function stopTest() {
+  for (const w of crew) w.terminate();
+  if (crew.length) { URL.revokeObjectURL(crewUrl); $('prog-text').textContent = t('stopped'); }
+  crew = [];
+  $('run').disabled = false; $('stop').disabled = true;
 }
-function band(p) { return p >= .9 ? 0 : p >= .7 ? 1 : p >= .45 ? 2 : p >= .2 ? 3 : 4; }
-const AGENT_COLOR = { random: '#9b93a3', greedy: '#ff5a4a', mcts50: '#2c2037' };
-let lastOut = null;
-function renderResults(out) {
-  lastOut = out;
-  const box = $('results');
-  if (!out) { box.innerHTML = ''; return; }
-  const lv = levelNow(), limit = lv.moves;
-  const specs = Object.keys(out);
-  const st = {};
-  for (const s of specs) st[s] = stats(out[s], limit);
-  const ref = st.greedy || st[specs[specs.length - 1]];
-  const bd = band(ref.win);
-  let html = `<div class="verdict"><b>${t('bands')[bd]}</b><span class="small">${t('verdict')} · ${t('verdictNote')}</span></div>`;
-  html += `<p class="small" style="margin:10px 0 0">${t('winAt')(limit)}</p><div class="bars">`;
-  for (const s of specs) {
-    const v = st[s].win;
-    html += `<div class="bar"><span>${s === 'mcts50' ? 'MCTS-50' : s[0].toUpperCase() + s.slice(1)}</span><div class="track"><i style="width:${(v * 100).toFixed(1)}%;background:${AGENT_COLOR[s] || '#555'}"></i></div><output>${Math.round(v * 100)}%</output></div>`;
-  }
-  html += '</div>';
-  html += `<table><thead><tr><th>${t('colAgent')}</th><th>${t('colWin')}</th><th>${t('colProg')}</th><th>${t('colBest')}</th></tr></thead><tbody>`;
-  for (const s of specs) html += `<tr><td>${s}</td><td>${(st[s].win * 100).toFixed(0)}%</td><td>${(st[s].progress * 100).toFixed(0)}%</td><td>${st[s].best5.toFixed(1)}</td></tr>`;
-  html += `</tbody></table><p class="small">${t('best5')}</p>`;
-  if (out.greedy) {
-    const need = out.greedy.rows.map(r => r.won ? r.used : Infinity);
-    const finite = need.filter(Number.isFinite);
-    html += `<h3 style="margin-top:16px">${t('needTitle')}</h3><div class="hist"><svg id="histsvg"></svg></div><p class="small">${t('needNote')}</p>`;
-    html += `<p style="margin:12px 0 4px;font-weight:600">${t('suggest')}</p><table><thead><tr><th>${t('target')}</th><th>${t('limit')}</th></tr></thead><tbody>`;
-    for (const target of [0.3, 0.5, 0.7, 0.9]) {
-      const sorted = finite.slice().sort((a, b) => a - b), idx = Math.ceil(target * need.length) - 1;
-      const L = idx < sorted.length ? sorted[idx] : null;
-      html += `<tr><td>${Math.round(target * 100)}%</td><td>${L === null ? t('never') : L}</td></tr>`;
-    }
-    html += '</tbody></table>';
-    box.innerHTML = html + `<p class="small" style="margin-top:10px">${t('sameSeeds')}</p>`;
-    drawHist(need, limit);
-  } else {
-    box.innerHTML = html;
-  }
-}
-function drawHist(need, limit) {
-  const svg = $('histsvg');
-  if (!svg) return;
-  const draw = () => {
-    const W = svg.clientWidth, H = svg.clientHeight;
-    if (!W) return;
-    const finite = need.filter(Number.isFinite);
-    const maxM = Math.max(limit + 2, ...finite, 10);
-    const counts = new Array(maxM + 1).fill(0);
-    for (const v of finite) counts[v]++;
-    const top = Math.max(1, ...counts), bw = W / (maxM + 1), pad = 18;
-    let s = '';
-    counts.forEach((c, m) => {
-      if (!c) return;
-      const h = (H - pad - 6) * c / top;
-      s += `<rect x="${(m * bw + 1).toFixed(1)}" y="${(H - pad - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${m <= limit ? '#ff5a4a' : '#c9c1d1'}"/>`;
-    });
-    const lx = (limit + 1) * bw;
-    s += `<line x1="${lx}" x2="${lx}" y1="0" y2="${H - pad}" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>`;
-    const step = W < 380 ? 10 : 5;
-    for (let m = 0; m <= maxM; m += step) s += `<text x="${(m * bw + bw / 2).toFixed(1)}" y="${H - 3}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">${m}</text>`;
-    svg.innerHTML = s;
-  };
-  const ro = new ResizeObserver(draw);
-  ro.observe(svg);
-  draw();
-}
+$('stop').onclick = stopTest;
 $('run').onclick = () => {
-  const agents = [];
-  if ($('a-random').checked) agents.push('random');
-  if ($('a-greedy').checked) agents.push('greedy');
-  if ($('a-mcts').checked) agents.push('mcts50');
+  const lv = levelNow(), agents = AGENTS.filter(s => $('a-' + s).checked), runs = +$('runs').value;
   if (!agents.length) { $('prog-text').textContent = t('noAgent'); return; }
-  const lv = levelNow();
   if (current < 0 && !validateMine()) { $('prog-text').textContent = $('edit-msg').textContent; return; }
-  if (worker) worker.terminate();
-  const src = $('kahin-core').textContent + '\n' + WORKER_SRC;
-  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-  runStart = performance.now();
+  stopTest();
+  const high = Math.max(HIGH, lv.moves), result = { key: levelKey(lv), limit: lv.moves, high, rows: {} }, games = [];
+  for (const spec of agents) {
+    result.rows[spec] = [];
+    for (let run = 0; run < runs; run++) games.push({ spec, run, moves: anyLimit(spec) ? high : lv.moves });
+  }
+  tested = null;
+  renderResults();
   $('run').disabled = true; $('stop').disabled = false;
   $('prog').style.width = '0%';
-  renderResults(null);
-  worker.onmessage = e => {
-    const d = e.data;
-    if (d.type === 'progress') {
-      $('prog').style.width = (100 * d.done / d.total).toFixed(1) + '%';
-      $('prog-text').textContent = t('running')(d.done, d.total);
-    } else {
-      $('prog-text').textContent = t('doneIn')(((performance.now() - runStart) / 1000).toFixed(1));
-      $('run').disabled = false; $('stop').disabled = true;
-      worker.terminate(); worker = null;
-      renderResults(d.out);
+  $('prog-text').textContent = t('running')(0, games.length);
+  // the games do not depend on each other, so a few workers share them; the results stay the same
+  const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), start = performance.now();
+  crewUrl = URL.createObjectURL(new Blob([$('kahin-core').textContent + '\n' + WORKER_SRC], { type: 'text/javascript' }));
+  let done = 0;
+  for (let w = 0; w < size; w++) {
+    const worker = new Worker(crewUrl);
+    crew.push(worker);
+    worker.onmessage = e => {
+      if (!crew.includes(worker)) return;     // stopped in the meantime
+      for (const r of e.data) result.rows[r.spec][r.run] = r;
+      done += e.data.length;
+      $('prog').style.width = (100 * done / games.length).toFixed(1) + '%';
+      $('prog-text').textContent = t('running')(done, games.length);
+      if (done < games.length) return;
+      stopTest();
+      tested = result;
+      $('prog-text').textContent = t('doneIn')(num((performance.now() - start) / 1000));
+      renderResults();
+    };
+    worker.onerror = e => { stopTest(); $('prog-text').textContent = e.message; };
+    worker.postMessage({ level: lv, games: games.filter((_, k) => k % size === w) });
+  }
+};
+
+// One game under a move limit: a win counts when it came in time.
+function outcome(r, limit) {
+  const won = r.won && r.used <= limit, used = Math.min(limit, r.used);
+  return { won, used, progress: won ? 1 : used ? r.progress[used - 1] : 0 };
+}
+function stats(rows, limit) {
+  const runs = rows.map(r => outcome(r, limit)), n = runs.length, wins = runs.filter(r => r.won).length;
+  runs.sort((p, q) => (q.won - p.won) || (p.used - q.used) || (q.progress - p.progress));
+  const k = Math.max(1, Math.ceil(0.05 * n));
+  return { win: wins / n, range: wilson(wins, n), progress: runs.reduce((s, r) => s + r.progress, 0) / n,
+    best5: runs.slice(0, k).reduce((s, r) => s + r.used, 0) / k };
+}
+// 95% Wilson interval of a win rate
+function wilson(wins, n) {
+  const z = 1.96, p = wins / n, d = 1 + z * z / n, mid = (p + z * z / (2 * n)) / d;
+  const half = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, mid - half), Math.min(1, mid + half)];
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const whole = v => Math.round(v * 100), pct = v => lang === 'tr' ? `%${whole(v)}` : `${whole(v)}%`;
+const num = v => lang === 'tr' ? v.toFixed(1).replace('.', ',') : v.toFixed(1);
+function band(p) { return p >= .9 ? 0 : p >= .7 ? 1 : p >= .45 ? 2 : p >= .2 ? 3 : 4; }
+let charts = [];          // draw functions of the charts on the page
+function renderResults() {
+  const box = $('results'), lv = levelNow(), limit = lv.moves;
+  charts = [];
+  if (!tested || tested.key !== levelKey(lv) || limit > tested.high) { box.innerHTML = ''; return; }
+  const all = AGENTS.filter(s => tested.rows[s]), specs = all.filter(s => anyLimit(s) || limit === tested.limit);
+  const st = Object.fromEntries(specs.map(s => [s, stats(tested.rows[s], limit)]));
+  let html = '';
+  if (st.greedy) html += `<div class="verdict"><b>${t('bands')[band(st.greedy.win)]}</b><span class="small">${t('verdict')} · ${t('verdictNote')}</span></div>`;
+  const ref = st.greedy ? 'greedy' : specs[specs.length - 1];
+  if (specs.length) {
+    html += `<p class="small" style="margin:10px 0 0">${t('winAt')(limit)}</p><div class="bars">`;
+    for (const s of specs) html += `<div class="bar${s === ref ? ' ref' : ''}"><span>${AGENT_NAME[s]}</span><div class="track"><i style="width:${(st[s].win * 100).toFixed(1)}%"></i></div><output>${pct(st[s].win)}</output></div>`;
+    html += `</div><table><thead><tr><th>${t('colAgent')}</th><th>${t('colWin')}</th><th>${t('colRange')}</th><th>${t('colProg')}</th><th>${t('colBest')}</th></tr></thead><tbody>`;
+    for (const s of specs) html += `<tr><td>${AGENT_NAME[s]}</td><td>${pct(st[s].win)}</td><td>${st[s].range.map(whole).join('–')}</td><td>${pct(st[s].progress)}</td><td>${num(st[s].best5)}</td></tr>`;
+    html += `</tbody></table><p class="small">${t('best5')}</p>`;
+  }
+  if (specs.length < all.length) html += `<p class="small">${t('otherLimit')}</p>`;
+  // where the level stands among the sample levels
+  const others = LEVELS.filter(l => l.id !== lv.id && ref && SAMPLE[l.id] && SAMPLE[l.id][ref] !== undefined).map(l => ({ name: `${l.id} ${l.name}`, win: SAMPLE[l.id][ref] }));
+  if (others.length) {
+    const win = st[ref].win, easier = others.filter(o => whole(o.win) > whole(win)).length, harder = others.filter(o => whole(o.win) < whole(win)).length;
+    const near = others.slice().sort((p, q) => Math.abs(p.win - win) - Math.abs(q.win - win)).slice(0, 3);
+    const order = others.concat({ name: `${t('thisLevel')} (${lv.id})`, win, ours: true }).sort((p, q) => q.win - p.win);
+    html += `<h3 class="split">${t('compare')(AGENT_NAME[ref])}</h3><p>${t('rank')(others.length, easier, harder, others.length - easier - harder)}</p>`;
+    html += `<div class="chart" id="strip"></div><p class="small">${t('nearest')} ${near.map(o => `${esc(o.name)} (${pct(o.win)})`).join(', ')}</p>`;
+    html += `<details><summary>${t('order')}</summary><table><thead><tr><th>${t('colLevel')}</th><th>${t('colWin')}</th></tr></thead><tbody>`;
+    html += order.map(o => `<tr${o.ours ? ' class="ours"' : ''}><td>${esc(o.name)}</td><td>${pct(o.win)}</td></tr>`).join('') + '</tbody></table></details>';
+    charts.push(() => drawStrip($('strip'), others, win, st[ref].range, AGENT_NAME[ref]));
+  }
+  if (st.greedy) {
+    const need = tested.rows.greedy.map(r => r.won ? r.used : Infinity).sort((p, q) => p - q);
+    html += `<h3 class="split">${t('needTitle')}</h3><div class="chart" id="hist"></div><p class="small">${t('needNote')}</p>`;
+    html += `<p style="margin:12px 0 4px;font-weight:600">${t('suggest')}</p><table><thead><tr><th>${t('target')}</th><th>${t('limit')}</th></tr></thead><tbody>`;
+    for (const target of [0.3, 0.5, 0.7, 0.9]) {
+      const L = need[Math.ceil(target * need.length) - 1];
+      const use = current < 0 && L !== Infinity && L !== limit ? ` <button class="btn alt sm" data-limit="${L}">${t('use')}</button>` : '';
+      html += `<tr><td>${pct(target)}</td><td>${L === Infinity ? t('never') : L}${use}</td></tr>`;
     }
+    html += `</tbody></table><p class="small" style="margin-top:10px">${t('sameSeeds')}</p>`;
+    charts.push(() => drawHist($('hist'), need, limit));
+  }
+  box.innerHTML = html;
+  charts.forEach(draw => draw());
+}
+$('results').addEventListener('click', e => { // a suggested move limit for my level
+  const b = e.target.closest('button[data-limit]');
+  if (!b) return;
+  mine.moves = +b.dataset.limit;
+  keepMine();
+  startLevel(true);
+  renderResults();
+  $('prog-text').textContent = t('used')(mine.moves);
+});
+
+// ---------------------------------------------------------------- charts
+let chartWidth = 0;
+new ResizeObserver(() => {
+  const w = $('results').clientWidth;         // 0 while the tab is hidden; nothing is drawn then
+  if (w !== chartWidth) { chartWidth = w; charts.forEach(draw => draw()); }
+}).observe($('results'));
+
+// Puts the drawing into the box, and a tooltip that follows the nearest mark under the pointer.
+// The arrow keys walk through the same marks.
+function showChart(box, height, label, body, marks) {
+  box.innerHTML = `<svg height="${height}" style="height:${height}px" role="img" tabindex="0" aria-label="${esc(label)}">${body}</svg><div class="tip" role="status" hidden></div>`;
+  const svg = box.firstChild, tip = box.lastChild, shapes = svg.querySelectorAll('[data-m]');
+  let at = -1;
+  const show = k => {
+    if (k === at) return;
+    if (at >= 0) shapes[at].classList.remove('on');
+    at = k;
+    tip.hidden = k < 0;
+    if (k < 0) return;
+    const m = marks[k], value = document.createElement('b');
+    shapes[k].classList.add('on');
+    value.textContent = m.value;
+    tip.replaceChildren(value, m.name);
+    const half = tip.offsetWidth / 2;
+    tip.style.left = Math.max(half, Math.min(box.clientWidth - half, m.x)) + 'px';
+    tip.style.top = m.y - 9 + 'px';
   };
-  worker.onerror = e => { $('prog-text').textContent = e.message; $('run').disabled = false; $('stop').disabled = true; };
-  worker.postMessage({ level: JSON.parse(JSON.stringify(lv)), agents, runs: +$('runs').value });
-};
-$('stop').onclick = () => {
-  if (worker) { worker.terminate(); worker = null; }
-  $('run').disabled = false; $('stop').disabled = true;
-  $('prog-text').textContent = t('stopped');
-};
+  svg.addEventListener('pointermove', e => {
+    const r = svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = -1, far = 24 * 24;
+    marks.forEach((m, k) => { const d = (m.x - x) ** 2 + (m.tall ? 0 : (m.y - y) ** 2); if (d < far) { far = d; best = k; } });
+    show(best);
+  });
+  svg.addEventListener('pointerleave', () => show(-1));
+  svg.addEventListener('blur', () => show(-1));
+  svg.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    show(at < 0 ? 0 : (at + (e.key === 'ArrowRight' ? 1 : marks.length - 1)) % marks.length);
+  });
+}
+// Every sample level as a dot on the win rate axis, this level above them with its 95% range.
+function drawStrip(box, others, win, range, agent) {
+  const W = box.clientWidth, R = 5, STEP = 12, LANE = 46;
+  if (!W) return;
+  const x = p => 14 + p * (W - 28), dots = others.slice().sort((p, q) => p.win - q.win).map(o => ({ o, x: x(o.win), row: 0 }));
+  dots.forEach((d, k) => { while (dots.some((e, j) => j < k && e.row === d.row && d.x - e.x < STEP)) d.row++; });
+  const base = LANE + STEP * (1 + Math.max(...dots.map(d => d.row))), y = d => base - R - 3 - STEP * d.row, mx = x(win);
+  let s = `<line class="axis" x1="${x(0)}" x2="${x(1)}" y1="${base}" y2="${base}"/><line class="axis" x1="${mx}" x2="${mx}" y1="26" y2="${base}"/>`;
+  for (const p of [0, .25, .5, .75, 1]) s += `<text x="${x(p)}" y="${base + 16}" text-anchor="middle">${pct(p)}</text>`;
+  dots.forEach((d, k) => { s += `<circle class="quiet" data-m="${k}" cx="${d.x.toFixed(1)}" cy="${y(d)}" r="${R}"/>`; });
+  s += `<line class="range" x1="${x(range[0])}" x2="${x(range[1])}" y1="26" y2="26"/><circle class="ours" data-m="${dots.length}" cx="${mx}" cy="26" r="7"/>`;
+  const anchor = mx < 70 ? 'start' : mx > W - 70 ? 'end' : 'middle', lx = anchor === 'start' ? x(0) - 7 : anchor === 'end' ? x(1) + 7 : mx;
+  s += `<text class="strong" x="${lx}" y="12" text-anchor="${anchor}">${t('thisLevel')} ${pct(win)}</text>`;
+  const marks = dots.map(d => ({ x: d.x, y: y(d), value: pct(d.o.win), name: d.o.name }));
+  marks.push({ x: mx, y: 26, value: pct(win), name: `${t('thisLevel')}, ${t('colRange')} ${range.map(whole).join('–')}` });
+  showChart(box, base + 22, `${t('compare')(agent)}: ${t('thisLevel')} ${pct(win)}`, s, marks);
+}
+// How many moves the won games took; what lies beyond the limit is quiet.
+function drawHist(box, need, limit) {
+  const W = box.clientWidth, H = 150, PAD = 20, TOP = 18;
+  if (!W) return;
+  const won = need.filter(Number.isFinite), max = Math.max(limit + 2, 10, ...won), counts = new Array(max + 1).fill(0);
+  for (const v of won) counts[v]++;
+  const top = Math.max(1, ...counts), bw = W / (max + 1), marks = [], lx = (limit + 1) * bw, left = lx > W - 80;
+  let s = `<line class="axis" x1="0" x2="${W}" y1="${H - PAD}" y2="${H - PAD}"/>`;
+  counts.forEach((c, m) => {
+    if (!c) return;
+    const h = (H - PAD - TOP) * c / top, w = Math.max(1, Math.min(24, bw - 2)), x = m * bw + (bw - w) / 2, y = H - PAD - h, r = Math.min(4, w / 2, h);
+    s += `<path class="${m <= limit ? 'ours' : 'quiet'}" data-m="${marks.length}" d="M${x.toFixed(1)} ${H - PAD}v${(r - h).toFixed(1)}q0 ${-r} ${r} ${-r}h${(w - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}v${(h - r).toFixed(1)}z"/>`;
+    marks.push({ x: m * bw + bw / 2, y, tall: true, value: t('inMoves')(m, c), name: '' });
+  });
+  s += `<line class="limit" x1="${lx}" x2="${lx}" y1="0" y2="${H - PAD}"/><text x="${left ? lx - 6 : lx + 6}" y="10" text-anchor="${left ? 'end' : 'start'}">${t('limit')} ${limit}</text>`;
+  for (let m = 0, step = W < 380 ? 10 : 5; m <= max; m += step) s += `<text x="${(m * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle">${m}</text>`;
+  showChart(box, H, t('needTitle'), s, marks);
+}
 
 // ---------------------------------------------------------------- legend, language
 function renderLegend() {
@@ -905,11 +1211,16 @@ function applyLang() {
   $('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
   $('lang-tr').setAttribute('aria-pressed', String(lang === 'tr'));
   for (const el of document.querySelectorAll('[data-t]')) { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; }
+  for (const el of document.querySelectorAll('[data-l]')) el.setAttribute('aria-label', t(el.dataset.l));
+  labelBoard();
+  $('watch').textContent = t(watched ? 'unwatch' : 'watch');
+  $('play-msg').textContent = $('prog-text').textContent = '';
   renderLegend();
   renderLevelStrip();
-  if (state) { $('lv-name').textContent = current < 0 ? t('mine') : `${levelNow().id} · ${levelNow().name}`; $('lv-desc').textContent = describe(levelNow()); }
+  nameLevel();
   if (tab === 'edit') renderEditor();
-  if (lastOut) renderResults(lastOut);
+  else if (!state) startLevel(true);          // says again why the level cannot start
+  renderResults();
   if ($('banner').classList.contains('show')) endBanner();
 }
 $('lang-en').onclick = () => { lang = 'en'; store.set('lang', lang); applyLang(); };
@@ -918,7 +1229,7 @@ const savedLang = store.get('lang');
 if (savedLang === 'en' || savedLang === 'tr') lang = savedLang;
 startLevel();
 applyLang();
-self.__kahinLab = { get busy() { return busy; } };
+self.__kahinLab = { K, LEVELS, SAMPLE, get busy() { return busy; }, get state() { return state; }, get mine() { return mine; }, get tested() { return tested; }, get watched() { return watched; } };
 }
 </script>
 </body>

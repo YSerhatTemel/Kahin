@@ -1,13 +1,15 @@
 # Kâhin core rules (v0.1)
 
-This file is the contract between the two implementations of the game rules:
-the C# core (`csharp/Kahin.Core`, used by Unity and the headless runner) and the
-Python reference (`python/kahin`). Both must produce **bit-identical** boards for
-the same level, seed and move list. The golden files in `golden/` are generated
-from the Python reference and replayed by the C# tests.
+This file is the contract between the three implementations of the game rules:
+the C# core (`csharp/Kahin.Core`, used by Unity and the headless runner), the
+Python reference (`python/kahin`) and the JavaScript port (`web/kahin-core.js`,
+used by the browser pages). All must produce **bit-identical** boards for the
+same level, seed and move list. The golden files in `golden/` are generated from
+the Python reference and replayed by the C# and JavaScript tests.
 
-If you change a rule, change it here first, then in both implementations, then
-regenerate the golden files (`python tools/make_golden.py`).
+If you change a rule, change it here first, then in all three implementations, then
+regenerate the golden files (`python tools/make_golden.py`) and the pages
+(`python web/build.py`).
 
 ## 1. Board and cells
 

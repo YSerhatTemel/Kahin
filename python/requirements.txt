@@ -1,0 +1,5 @@
+# For tools/analyze.py and the tests. The rules, the agents and the runner need Python alone.
+numpy
+scipy>=1.9
+matplotlib
+pytest

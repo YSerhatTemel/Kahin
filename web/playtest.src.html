@@ -5,19 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kâhin oyun testi</title>
 <meta name="claude:search" content="Kâhin playtest: a short browser study in which volunteers play a few match-3 levels after a consent screen. Every attempt is recorded as a small anonymous log (level, seed, moves, result, time) that the player downloads and sends to the researcher, who replays it to measure how hard each level is for people. Same aubergine gem tray and coral accent as Kâhin Lab, in a single narrow column.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a friendly game wrapped in a careful, honest study
    IDEA: the same gem tray as Kâhin Lab, but nothing to tinker with: read, agree, play, send
-   COLOUR and TYPE: white page, aubergine tray, coral accent; Fredoka for titles, Inter for text
+   COLOUR and TYPE: white page, aubergine tray, coral accent; the device's own fonts, because a web
+   font would tell another company who opened the study before they have agreed to anything
    LAYOUT: one narrow column that fits a phone; the board is the only large element */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--ok:light-dark(#1d7f4e,#5fd39a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131016);--ink:light-dark(#1d1722,#f1ecf4);--muted:light-dark(#6a6174,#a99fb4);--line:light-dark(#e9e4ee,#2b2431);--card:light-dark(#f8f6fa,#1b1720);--tray:#2c2037;--cell:#3a2c48;--accent:#ff5a4a;--accent2:light-dark(#d93b2c,#ff8a7d);--ok:light-dark(#1d7f4e,#5fd39a);--title:ui-rounded,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--title);font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -44,13 +42,16 @@ header h1{font-size:clamp(26px,6vw,34px)}
 .check input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--accent)}
 /* play */
 .tag{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
-.tag b{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:20px}
+.tag b{font-family:var(--title);font-weight:700;font-size:20px}
 .help{margin:0 0 12px;color:var(--muted);font-size:15px}
+.obstacles{display:flex;flex-wrap:wrap;gap:4px 16px}
+.obstacles span{display:flex;align-items:center;gap:7px}
+.obstacles svg{width:22px;height:22px;flex:none}
 .stage{position:relative}
 .tray{background:var(--tray);border-radius:22px;padding:clamp(8px,2vw,14px);box-shadow:0 18px 40px -18px rgba(44,32,55,.55),inset 0 1px 0 rgba(255,255,255,.08)}
 .hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#f3edf7;padding:2px 2px 12px}
 .moves{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:70px;height:60px;border-radius:16px;background:rgba(255,255,255,.08)}
-.moves b{font:600 28px/1 Fredoka,Inter,sans-serif}
+.moves b{font:700 28px/1 var(--title)}
 .moves span{font-size:12px;opacity:.75}
 .goals{display:flex;gap:8px;flex-wrap:wrap;flex:1}
 .goal{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px 6px 6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -116,6 +117,7 @@ footer{padding:28px 0 36px;color:var(--muted);font-size:13px}
   <section id="s-play" hidden>
     <div class="tag"><b id="tag"></b><span class="small" id="tag2"></span></div>
     <p class="help" id="help" data-t="practiceHelp"></p>
+    <div class="help obstacles" id="obstacles"></div>
     <div class="stage">
       <div class="tray">
         <div class="hud">
@@ -184,7 +186,7 @@ footer{padding:28px 0 36px;color:var(--muted);font-size:13px}
 // ------------------------------------------------------------- settings
 // Change CONTACT before you share the page. Records follow docs/TELEMETRY.md (v1).
 const CONTACT = 'Yusuf Serhat Temel, yusuf107tml@gmail.com';
-const BUILD = 'web-playtest-0.1', RULES = '0.1';
+const BUILD = 'web-playtest-0.2', RULES = '0.1';
 const K = self.Kahin;
 const LEVELS = /*KAHIN_LEVELS*/;
 const params = new URLSearchParams(location.search);
@@ -230,6 +232,7 @@ const T = {
     resumeText: 'Bu cihazda yarım kalmış bir test var. Kaldığın bölümden devam edebilirsin.',
     practiceTag: 'Alıştırma', practiceTag2: 'Bu oyun kaydedilmez.',
     practiceHelp: 'Komşu iki taşı kaydırarak ya da sırayla dokunarak yer değiştir; üç ya da daha fazlasını hizala. Dörtlü roket, L ya da T bomba, beşli renk bombası yapar. Hedefleri hamlelerin bitmeden topla.',
+    obstacles: { B: 'Kasa: yanında eşleştir.', S: 'Kaya: yanında iki kez eşleştir.', I: 'Buz: üstündeki taşı eşleştir.', D: 'Parlak buz: üstünde iki kez eşleştir.' },
     skipPractice: 'Alıştırmayı bitir, teste başla',
     testTag: (i, n) => `Bölüm ${i} / ${n}`, testTag2: (a, m) => `Deneme ${a} / ${m}`,
     skipLevel: 'Bu bölümü geç', finish: 'Testi bitir', finishSure: 'Bitirmek için tekrar bas',
@@ -265,6 +268,7 @@ const T = {
     resumeText: 'There is an unfinished playtest on this device. You can continue from your level.',
     practiceTag: 'Practice', practiceTag2: 'This game is not recorded.',
     practiceHelp: 'Swipe, or tap two neighbouring gems one after the other, to swap them and line up three or more. Four in a row makes a rocket, an L or T makes a bomb, five makes a color bomb. Reach the goals before you run out of moves.',
+    obstacles: { B: 'Crate: match next to it.', S: 'Stone: match next to it twice.', I: 'Ice: match the gem on it.', D: 'Bright ice: match on it twice.' },
     skipPractice: 'End practice, start the test',
     testTag: (i, n) => `Level ${i} of ${n}`, testTag2: (a, m) => `Attempt ${a} of ${m}`,
     skipLevel: 'Skip this level', finish: 'End the test', finishSure: 'Press again to end',
@@ -335,7 +339,8 @@ if (db.player && db.player.open) {
 }
 
 // --------------------------------------------------------------- drawing
-let state = null, shown = '', busy = false, sel = -1, cursor = 0, mode = 'practice';
+let state = null, level = null, shown = '', busy = false, sel = -1, cursor = 0, mode = 'practice';
+// play() stops drawing when another board has taken over (state is no longer its game)
 function gemSvg(c, sp) {
   if (sp === 4) return '<svg viewBox="0 0 100 100"><use href="#cb"/></svg>';
   let s = `<svg viewBox="0 0 100 100" style="color:${GEM[c]}"><use href="#g${c}"/>`;
@@ -376,6 +381,14 @@ function goalIcon(g) {
   if (g.type === 'stone') return '<svg viewBox="0 0 100 100"><use href="#st2"/></svg>';
   return '<svg viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="14" fill="#bfe3f7"/><path d="M24 30 40 46M56 24 74 42M30 70 52 52" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>';
 }
+// What the obstacles of this level need. A level should be lost because it is hard, not because
+// nobody said how a crate breaks: the agents know the rules, so the players should too.
+function renderObstacles() {
+  const grid = level.grid.join(''), ice = n => `<svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" rx="14" fill="#3a2c48"/><rect x="6" y="6" width="88" height="88" rx="14" fill="rgba(200,232,250,${n})" stroke="rgba(255,255,255,${n})" stroke-width="6"/></svg>`;
+  const icon = { B: goalIcon({ type: 'box' }), S: goalIcon({ type: 'stone' }), I: ice(.4), D: ice(.8) };
+  $('obstacles').innerHTML = 'BSID'.split('').filter(ch => grid.includes(ch)).map(ch => `<span>${icon[ch]}${t('obstacles')[ch]}</span>`).join('');
+  $('obstacles').hidden = !$('obstacles').innerHTML;
+}
 function renderHud() {
   $('moves').textContent = state.movesLeft;
   $('goals').innerHTML = state.goals.map((g, k) => {
@@ -401,11 +414,14 @@ function renderTags() {
   $('help').hidden = mode !== 'practice';
   $('practice-actions').hidden = mode !== 'practice';
   $('test-actions').hidden = mode !== 'test';
+  renderObstacles();
 }
 function newBoard(lv, seed) {
+  level = lv;
   sel = -1;
   $('banner').classList.remove('show');
   state = K.GameState.fromLevel(lv, BigInt(seed));
+  busy = false;
   cursor = 0;
   renderBoard(state.snapshot());
   renderHud();
@@ -469,7 +485,7 @@ async function play(a, b) {
   if (!state.isValidMove(a, b)) { nudge(a, b); return; }
   busy = true;
   sel = -1;
-  const frames = [];
+  const game = state, frames = [];
   state.waveListener = e => frames.push(e);
   state.applyMove(a, b);
   state.waveListener = null;
@@ -478,7 +494,9 @@ async function play(a, b) {
     o.moves.push([a, b]);
     o.movesLeft = state.movesLeft;
     o.lastT = Date.now();
-    save();
+    // the last move decides the attempt: log the result now, not after the animation, so that
+    // closing the page while the gems still fall does not turn a win into a "quit"
+    if (state.status !== K.PLAYING) closeAttempt(K.STATUS_NAMES[state.status]); else save();
   }
   const speed = reduced ? 0 : 1;
   const toks = tokens(shown), w = state.w, horiz = Math.abs(a - b) === 1;
@@ -487,6 +505,7 @@ async function play(a, b) {
   if (speed && lo && hi) {
     lo.classList.add(horiz ? 'swapr' : 'swapd'); hi.classList.add(horiz ? 'swapl' : 'swapu');
     await sleep(150);
+    if (state !== game) return;
   }
   const lo_i = Math.min(a, b), hi_i = Math.max(a, b);
   [toks[lo_i], toks[hi_i]] = [toks[hi_i], toks[lo_i]];
@@ -496,11 +515,13 @@ async function play(a, b) {
   for (const f of frames) {
     for (const i of f.hits) { const el = document.querySelector(`.c[data-i="${i}"]`); if (el) el.classList.add('pop'); }
     if (speed) await sleep(190);
+    if (state !== game) return;
     const before = tokens(shown), changed = new Set();
     tokens(f.board).forEach((tk, i) => { if (tk !== before[i]) changed.add(i); });
     renderBoard(f.board, changed);
     renderHud();
     if (speed) await sleep(170);
+    if (state !== game) return;
   }
   const final = state.snapshot();
   if (final !== shown) {
@@ -528,7 +549,6 @@ function endOfGame() {
     spec.alt = ['practiceAgain', () => startPractice()];
   } else {
     const p = db.player;
-    closeAttempt(K.STATUS_NAMES[s]);
     const next = p.idx >= p.plan.length - 1 ? 'toResults' : 'nextLevel';
     if (won || p.attempt >= MAX_ATTEMPTS) {
       spec.lastTry = !won;
