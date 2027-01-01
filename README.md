@@ -1,5 +1,7 @@
 # Kâhin
 
+[![CI](https://github.com/YSerhatTemel/Kahin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YSerhatTemel/Kahin/actions/workflows/ci.yml)
+
 **Predicting how hard a match-3 level is before players see it, by letting AI agents play it first.**
 
 Kâhin ("the oracle") is a side project about game AI and level design.

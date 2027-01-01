@@ -1,5 +1,7 @@
 # Kâhin
 
+[![CI](https://github.com/YSerhatTemel/Kahin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YSerhatTemel/Kahin/actions/workflows/ci.yml)
+
 **Bir match-3 bölümünün oyuncular için ne kadar zor olacağını, bölümü önce yapay oyunculara oynatarak tahmin etmek.**
 
 Kâhin, oyun yapay zekâsı ve bölüm tasarımı üzerine bir yan proje. Bir match-3 bulmaca
